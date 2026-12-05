@@ -4,9 +4,38 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'TestFlight What to Test notes'
+        required: false
+        default: 'Bug fixes and improvements.'
+      distribute_existing_build:
+        description: 'Skip building and distribute an existing TestFlight build number'
+        required: false
+        default: ''
 
 jobs:
+  twenty-forty-eight-testflight-distribute:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.distribute_existing_build != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Distribute existing TestFlight build
+      env:
+        APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+        APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        APP_BUNDLE_ID: com.dappermagna.twentyfortyeight
+        BUILD_NUMBER: ${{ inputs.distribute_existing_build }}
+        TESTFLIGHT_RELEASE_NOTES: ${{ inputs.release_notes }}
+      run: node .github/scripts/distribute-testflight.mjs
+
   twenty-forty-eight-android:
+    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
     runs-on: macos-latest
     permissions:
       contents: read
@@ -47,6 +76,7 @@ jobs:
         MAUI_TARGET_PLATFORM: android
 
   twenty-forty-eight-unit-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -83,6 +113,7 @@ jobs:
         path: 'TestResults/*.cobertura.xml'
 
   twenty-forty-eight-ios:
+    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
     runs-on: xcode-27
     permissions:
       contents: read
@@ -202,9 +233,22 @@ jobs:
         issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
         api-key-id: ${{ secrets.APPSTORE_API_KEY_ID }}
         api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        uses-non-exempt-encryption: 'false'
+        release-notes: ${{ inputs.release_notes || 'Bug fixes and improvements.' }}
+
+    - name: Distribute TestFlight build
+      if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      env:
+        APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+        APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        APP_BUNDLE_ID: com.dappermagna.twentyfortyeight
+        BUILD_NUMBER: ${{ env.APP_VERSION_CODE }}
+        TESTFLIGHT_RELEASE_NOTES: ${{ inputs.release_notes || 'Bug fixes and improvements.' }}
+      run: node .github/scripts/distribute-testflight.mjs
 
   twenty-forty-eight-windows:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == ''
     runs-on: windows-latest
     permissions:
       contents: read
@@ -234,6 +278,7 @@ jobs:
         MAUI_TARGET_PLATFORM: windows
 
   good-movies-unit-tests:
+    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -259,6 +304,7 @@ jobs:
       run: dotnet test --project apps/good-movies/test/GoodMovies.ViewModels.Tests/GoodMovies.ViewModels.Tests.csproj --configuration Release -f net11.0
 
   good-movies-ios-simulator:
+    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
     runs-on: xcode-27
     permissions:
       contents: read
