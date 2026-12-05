@@ -13,10 +13,14 @@ on:
         description: 'Skip building and distribute an existing TestFlight build number'
         required: false
         default: ''
+      inspect_descriptions:
+        description: 'Log current App Store Connect app & TestFlight descriptions'
+        required: false
+        default: 'false'
 
 jobs:
   twenty-forty-eight-testflight-distribute:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.distribute_existing_build != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.distribute_existing_build != '' || inputs.inspect_descriptions == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,11 +36,12 @@ jobs:
         APP_BUNDLE_ID: com.dappermagna.twentyfortyeight
         APP_NAME: 2048 Duo
         BUILD_NUMBER: ${{ inputs.distribute_existing_build }}
+        INSPECT_DESCRIPTIONS: ${{ inputs.inspect_descriptions }}
         TESTFLIGHT_RELEASE_NOTES: ${{ inputs.release_notes }}
       run: node .github/scripts/distribute-testflight.mjs
 
   twenty-forty-eight-android:
-    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: macos-latest
     permissions:
       contents: read
@@ -77,7 +82,7 @@ jobs:
         MAUI_TARGET_PLATFORM: android
 
   twenty-forty-eight-unit-tests:
-    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,7 +119,7 @@ jobs:
         path: 'TestResults/*.cobertura.xml'
 
   twenty-forty-eight-ios:
-    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: xcode-27
     permissions:
       contents: read
@@ -248,7 +253,7 @@ jobs:
       run: node .github/scripts/distribute-testflight.mjs
 
   twenty-forty-eight-windows:
-    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -278,7 +283,7 @@ jobs:
         MAUI_TARGET_PLATFORM: windows
 
   good-movies-unit-tests:
-    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -304,7 +309,7 @@ jobs:
       run: dotnet test --project apps/good-movies/test/GoodMovies.ViewModels.Tests/GoodMovies.ViewModels.Tests.csproj --configuration Release -f net11.0
 
   good-movies-ios-simulator:
-    if: github.event_name != 'workflow_dispatch' || inputs.distribute_existing_build == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: xcode-27
     permissions:
       contents: read

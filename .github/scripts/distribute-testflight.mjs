@@ -234,6 +234,83 @@ async function syncAppStoreName(appId, desiredName, token) {
   return { currentAppName, finalAppName, updated: updatedAny, localizations: results };
 }
 
+async function inspectDescriptions(appId, token) {
+  const result = {
+    appInfoSubtitles: [],
+    appStoreVersions: [],
+    betaAppLocalizations: [],
+  };
+
+  const { status: appInfosStatus, data: appInfosData } = await apiRequest(
+    `/apps/${appId}/appInfos?include=appInfoLocalizations`,
+    token,
+    { allowStatuses: [403] }
+  );
+  if (appInfosStatus === 200) {
+    for (const loc of appInfosData?.included ?? []) {
+      if (loc.type === 'appInfoLocalizations') {
+        result.appInfoSubtitles.push({
+          locale: loc.attributes?.locale ?? null,
+          name: loc.attributes?.name ?? null,
+          subtitle: loc.attributes?.subtitle ?? null,
+        });
+      }
+    }
+  } else {
+    result.appInfoSubtitles = { error: appInfosStatus };
+  }
+
+  const { status: versionsStatus, data: versionsData } = await apiRequest(
+    `/apps/${appId}/appStoreVersions?include=appStoreVersionLocalizations&limit=5`,
+    token,
+    { allowStatuses: [403] }
+  );
+  if (versionsStatus === 200) {
+    const locsById = new Map(
+      (versionsData?.included ?? [])
+        .filter((i) => i.type === 'appStoreVersionLocalizations')
+        .map((i) => [i.id, i])
+    );
+    for (const ver of versionsData?.data ?? []) {
+      const locRefs = ver.relationships?.appStoreVersionLocalizations?.data ?? [];
+      result.appStoreVersions.push({
+        versionString: ver.attributes?.versionString ?? null,
+        platform: ver.attributes?.platform ?? null,
+        appStoreState: ver.attributes?.appStoreState ?? null,
+        localizations: locRefs.map((ref) => {
+          const loc = locsById.get(ref.id);
+          return {
+            locale: loc?.attributes?.locale ?? null,
+            description: loc?.attributes?.description ?? null,
+            promotionalText: loc?.attributes?.promotionalText ?? null,
+            whatsNew: loc?.attributes?.whatsNew ?? null,
+            keywords: loc?.attributes?.keywords ?? null,
+          };
+        }),
+      });
+    }
+  } else {
+    result.appStoreVersions = { error: versionsStatus };
+  }
+
+  const { status: betaLocStatus, data: betaLocData } = await apiRequest(
+    `/apps/${appId}/betaAppLocalizations`,
+    token,
+    { allowStatuses: [403] }
+  );
+  if (betaLocStatus === 200) {
+    result.betaAppLocalizations = (betaLocData?.data ?? []).map((loc) => ({
+      locale: loc.attributes?.locale ?? null,
+      description: loc.attributes?.description ?? null,
+    }));
+  } else {
+    result.betaAppLocalizations = { error: betaLocStatus };
+  }
+
+  console.log('=== App Store Connect Descriptions ===');
+  console.log(JSON.stringify(result, null, 2));
+}
+
 async function main() {
   const issuerId = requireEnv('APPSTORE_ISSUER_ID');
   const apiKeyId = requireEnv('APPSTORE_API_KEY_ID');
@@ -252,12 +329,19 @@ async function main() {
     const nameResult = await syncAppStoreName(appId, desiredAppName, token);
     console.log('=== App Name Sync Result ===');
     console.log(JSON.stringify(nameResult, null, 2));
+  }
+
+  if (process.env.INSPECT_DESCRIPTIONS === 'true') {
+    await inspectDescriptions(appId, token);
     if (!buildNumber) {
       return;
     }
   }
 
   if (!buildNumber) {
+    if (desiredAppName) {
+      return;
+    }
     throw new Error('Missing required environment variable: BUILD_NUMBER');
   }
 
