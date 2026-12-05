@@ -164,9 +164,9 @@ async function main() {
     `Found build ${buildNumber} (id=${buildId}, processingState=${build.attributes?.processingState}, usesNonExemptEncryption=${build.attributes?.usesNonExemptEncryption})`
   );
 
-  // 1. Export compliance
+  // 1. Export compliance (if not already declared via Info.plist ITSAppUsesNonExemptEncryption)
   if (build.attributes?.usesNonExemptEncryption !== false) {
-    await apiRequest(`/builds/${buildId}`, token, {
+    const patchBuildRes = await apiRequest(`/builds/${buildId}`, token, {
       method: 'PATCH',
       body: {
         data: {
@@ -175,13 +175,23 @@ async function main() {
           attributes: { usesNonExemptEncryption: false },
         },
       },
+      allowStatuses: [403],
     });
-    console.log(`Set usesNonExemptEncryption=false on build ${buildNumber}.`);
+    if (patchBuildRes.status === 403) {
+      console.log(
+        `API key lacks permission for PATCH /builds/${buildId} (403). Export compliance must come from Info.plist ITSAppUsesNonExemptEncryption or an App Manager/Admin key.`
+      );
+    } else {
+      console.log(`Set usesNonExemptEncryption=false on build ${buildNumber}.`);
+    }
   } else {
     console.log('Export compliance already set (usesNonExemptEncryption=false).');
   }
 
-  const detailAfterCompliance = await waitForComplianceState(buildId, token);
+  const detailAfterCompliance =
+    build.attributes?.usesNonExemptEncryption === false
+      ? await waitForComplianceState(buildId, token)
+      : (await apiRequest(`/builds/${buildId}/buildBetaDetail`, token)).data?.data ?? initialDetail;
   console.log(
     `After compliance check: internalBuildState=${detailAfterCompliance?.attributes?.internalBuildState}, externalBuildState=${detailAfterCompliance?.attributes?.externalBuildState}`
   );
@@ -190,7 +200,7 @@ async function main() {
   const { data: locData } = await apiRequest(`/builds/${buildId}/betaBuildLocalizations`, token);
   const existingLoc = (locData?.data ?? []).find((l) => l.attributes?.locale === 'en-US') ?? locData?.data?.[0];
   if (existingLoc) {
-    await apiRequest(`/betaBuildLocalizations/${existingLoc.id}`, token, {
+    const locRes = await apiRequest(`/betaBuildLocalizations/${existingLoc.id}`, token, {
       method: 'PATCH',
       body: {
         data: {
@@ -199,10 +209,15 @@ async function main() {
           attributes: { whatsNew: releaseNotes.slice(0, 4000) },
         },
       },
+      allowStatuses: [403],
     });
-    console.log(`Updated betaBuildLocalization (${existingLoc.attributes?.locale}) with What to Test notes.`);
+    console.log(
+      locRes.status === 403
+        ? `API key lacks permission to update betaBuildLocalization (403).`
+        : `Updated betaBuildLocalization (${existingLoc.attributes?.locale}) with What to Test notes.`
+    );
   } else {
-    await apiRequest('/betaBuildLocalizations', token, {
+    const locRes = await apiRequest('/betaBuildLocalizations', token, {
       method: 'POST',
       body: {
         data: {
@@ -216,8 +231,13 @@ async function main() {
           },
         },
       },
+      allowStatuses: [403],
     });
-    console.log('Created en-US betaBuildLocalization with What to Test notes.');
+    console.log(
+      locRes.status === 403
+        ? `API key lacks permission to create betaBuildLocalization (403).`
+        : 'Created en-US betaBuildLocalization with What to Test notes.'
+    );
   }
 
   // 3. Enable auto-notify for testers if not already enabled
@@ -232,9 +252,11 @@ async function main() {
           attributes: { autoNotifyEnabled: true },
         },
       },
-      allowStatuses: [409],
+      allowStatuses: [403, 409],
     });
-    if (patchRes.status === 409) {
+    if (patchRes.status === 403) {
+      console.log('API key lacks permission to update autoNotifyEnabled (403).');
+    } else if (patchRes.status === 409) {
       console.log('Skipped updating autoNotifyEnabled (build already distributed/locked).');
     } else {
       console.log('Enabled autoNotifyEnabled=true on buildBetaDetail.');
@@ -271,13 +293,20 @@ async function main() {
       continue;
     }
 
-    await apiRequest(`/betaGroups/${group.id}/relationships/builds`, token, {
+    const assignRes = await apiRequest(`/betaGroups/${group.id}/relationships/builds`, token, {
       method: 'POST',
       body: {
         data: [{ type: 'builds', id: buildId }],
       },
+      allowStatuses: [403, 409],
     });
-    console.log(`    Assigned build ${buildNumber} to "${name}".`);
+    if (assignRes.status === 403) {
+      console.log(`    API key lacks permission to assign build to "${name}" (403).`);
+    } else if (assignRes.status === 409) {
+      console.log(`    Could not assign build to "${name}" yet (409): ${assignRes.raw}`);
+    } else {
+      console.log(`    Assigned build ${buildNumber} to "${name}".`);
+    }
   }
 
   // 5. Submit for Beta App Review if external groups exist and submission is needed
@@ -311,9 +340,11 @@ async function main() {
             },
           },
         },
-        allowStatuses: [409],
+        allowStatuses: [403, 409],
       });
-      if (submitRes.status === 409) {
+      if (submitRes.status === 403) {
+        console.log('API key lacks permission to submit Beta App Review (403).');
+      } else if (submitRes.status === 409) {
         console.log(`Beta App Review submission returned 409: ${submitRes.raw}`);
       } else {
         console.log(

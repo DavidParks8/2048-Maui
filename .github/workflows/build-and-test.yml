@@ -233,8 +233,6 @@ jobs:
         issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
         api-key-id: ${{ secrets.APPSTORE_API_KEY_ID }}
         api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
-        uses-non-exempt-encryption: 'false'
-        release-notes: ${{ inputs.release_notes || 'Bug fixes and improvements.' }}
 
     - name: Distribute TestFlight build
       if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
