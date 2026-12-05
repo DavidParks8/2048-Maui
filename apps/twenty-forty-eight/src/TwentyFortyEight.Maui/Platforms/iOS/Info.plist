@@ -4,6 +4,10 @@
 <dict>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>CFBundleName</key>
+	<string>2048 Duo</string>
+	<key>CFBundleDisplayName</key>
+	<string>2048 Duo</string>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>

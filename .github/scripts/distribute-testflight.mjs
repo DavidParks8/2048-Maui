@@ -145,18 +145,121 @@ async function waitForComplianceState(buildId, token) {
   return data?.data ?? null;
 }
 
+async function syncAppStoreName(appId, desiredName, token) {
+  const { data: appData } = await apiRequest(`/apps/${appId}`, token);
+  const currentAppName = appData?.data?.attributes?.name ?? null;
+  console.log(`Current App Store Connect app name: ${JSON.stringify(currentAppName)}`);
+
+  const { data: appInfosData } = await apiRequest(
+    `/apps/${appId}/appInfos?include=appInfoLocalizations`,
+    token,
+    { allowStatuses: [403] }
+  );
+  if (!appInfosData?.data) {
+    console.log('Unable to read appInfos (API key may lack permission).');
+    return { currentAppName, updated: false, reason: 'forbidden_read' };
+  }
+
+  const editableStates = new Set([
+    'PREPARE_FOR_SUBMISSION',
+    'DEVELOPER_REJECTED',
+    'REJECTED',
+    'METADATA_REJECTED',
+    'WAITING_FOR_REVIEW',
+    'INVALID_BINARY',
+  ]);
+  const appInfos = appInfosData.data;
+  const targetAppInfo =
+    appInfos.find((info) => editableStates.has(info.attributes?.appStoreState)) ?? appInfos[0];
+  if (!targetAppInfo) {
+    console.log('No appInfo resource found for app.');
+    return { currentAppName, updated: false, reason: 'no_app_info' };
+  }
+
+  console.log(
+    `Selected appInfo ${targetAppInfo.id} (state=${targetAppInfo.attributes?.appStoreState}, total=${appInfos.length})`
+  );
+
+  const { data: locData } = await apiRequest(
+    `/appInfos/${targetAppInfo.id}/appInfoLocalizations`,
+    token
+  );
+  const localizations = locData?.data ?? [];
+  const results = [];
+  let updatedAny = false;
+
+  for (const loc of localizations) {
+    const locale = loc.attributes?.locale;
+    const oldName = loc.attributes?.name;
+    if (oldName === desiredName) {
+      console.log(`appInfoLocalization (${locale}) already named "${desiredName}".`);
+      results.push({ locale, id: loc.id, status: 'unchanged', name: oldName });
+      continue;
+    }
+
+    const patchRes = await apiRequest(`/appInfoLocalizations/${loc.id}`, token, {
+      method: 'PATCH',
+      body: {
+        data: {
+          id: loc.id,
+          type: 'appInfoLocalizations',
+          attributes: { name: desiredName },
+        },
+      },
+      allowStatuses: [403, 409, 422],
+    });
+    if (patchRes.status >= 400) {
+      console.log(
+        `Failed to update appInfoLocalization (${locale}, id=${loc.id}) from "${oldName}" to "${desiredName}" (${patchRes.status}): ${patchRes.raw}`
+      );
+      results.push({
+        locale,
+        id: loc.id,
+        status: `error_${patchRes.status}`,
+        oldName,
+        error: patchRes.raw,
+      });
+    } else {
+      console.log(
+        `Updated appInfoLocalization (${locale}, id=${loc.id}) name from "${oldName}" to "${desiredName}".`
+      );
+      updatedAny = true;
+      results.push({ locale, id: loc.id, status: 'updated', oldName, name: desiredName });
+    }
+  }
+
+  const { data: refreshedApp } = await apiRequest(`/apps/${appId}`, token);
+  const finalAppName = refreshedApp?.data?.attributes?.name ?? null;
+  console.log(`App Store Connect app name after sync: ${JSON.stringify(finalAppName)}`);
+  return { currentAppName, finalAppName, updated: updatedAny, localizations: results };
+}
+
 async function main() {
   const issuerId = requireEnv('APPSTORE_ISSUER_ID');
   const apiKeyId = requireEnv('APPSTORE_API_KEY_ID');
   const apiPrivateKey = requireEnv('APPSTORE_API_PRIVATE_KEY');
   const bundleId = process.env.APP_BUNDLE_ID?.trim() || 'com.dappermagna.twentyfortyeight';
-  const buildNumber = requireEnv('BUILD_NUMBER');
+  const buildNumber = process.env.BUILD_NUMBER?.trim() || '';
+  const desiredAppName = process.env.APP_NAME?.trim() || '';
   const releaseNotes = (process.env.TESTFLIGHT_RELEASE_NOTES ?? '').trim() || 'Bug fixes and improvements.';
 
   const token = generateJwt(issuerId, apiKeyId, apiPrivateKey);
 
   const appId = await lookupAppId(bundleId, token);
   console.log(`Found App Store Connect app ${appId} for ${bundleId}`);
+
+  if (desiredAppName) {
+    const nameResult = await syncAppStoreName(appId, desiredAppName, token);
+    console.log('=== App Name Sync Result ===');
+    console.log(JSON.stringify(nameResult, null, 2));
+    if (!buildNumber) {
+      return;
+    }
+  }
+
+  if (!buildNumber) {
+    throw new Error('Missing required environment variable: BUILD_NUMBER');
+  }
 
   const { build, detail: initialDetail } = await lookupBuild(appId, buildNumber, token);
   const buildId = build.id;

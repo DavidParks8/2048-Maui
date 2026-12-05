@@ -30,6 +30,7 @@ jobs:
         APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
         APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
         APP_BUNDLE_ID: com.dappermagna.twentyfortyeight
+        APP_NAME: 2048 Duo
         BUILD_NUMBER: ${{ inputs.distribute_existing_build }}
         TESTFLIGHT_RELEASE_NOTES: ${{ inputs.release_notes }}
       run: node .github/scripts/distribute-testflight.mjs
@@ -241,6 +242,7 @@ jobs:
         APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
         APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
         APP_BUNDLE_ID: com.dappermagna.twentyfortyeight
+        APP_NAME: 2048 Duo
         BUILD_NUMBER: ${{ env.APP_VERSION_CODE }}
         TESTFLIGHT_RELEASE_NOTES: ${{ inputs.release_notes || 'Bug fixes and improvements.' }}
       run: node .github/scripts/distribute-testflight.mjs
