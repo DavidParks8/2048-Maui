@@ -39,6 +39,9 @@ public sealed partial class LevelsViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasValidationError;
 
+    [ObservableProperty]
+    private bool _showJumpToLevel;
+
     public LevelsViewModel(
         GameViewModel gameViewModel,
         GameProgressStore progressStore,
@@ -62,6 +65,7 @@ public sealed partial class LevelsViewModel : ObservableObject
         SeedInputText = current.ToString(CultureInfo.InvariantCulture);
         SeedValidationError = string.Empty;
         HasValidationError = false;
+        ShowJumpToLevel = _progressStore.GetMaxUnlockedLevel() > PageSize;
         RebuildPage();
     }
 
@@ -88,6 +92,14 @@ public sealed partial class LevelsViewModel : ObservableObject
             return;
         }
 
+        long maxUnlocked = _progressStore.GetMaxUnlockedLevel();
+        if (seed > maxUnlocked)
+        {
+            SeedValidationError = _localization.FormatLevelLockedError(seed, maxUnlocked);
+            HasValidationError = true;
+            return;
+        }
+
         SeedValidationError = string.Empty;
         HasValidationError = false;
         _gameViewModel.LoadSeed(seed);
@@ -97,9 +109,17 @@ public sealed partial class LevelsViewModel : ObservableObject
     [RelayCommand]
     private async Task SelectLevelAsync(long seed)
     {
+        if (!_progressStore.IsUnlocked(seed))
+        {
+            return;
+        }
+
         _gameViewModel.LoadSeed(seed);
         await _navigation.GoBackAsync();
     }
+
+    [RelayCommand]
+    private Task GoBackAsync() => _navigation.GoBackAsync();
 
     [RelayCommand]
     private void PreviousPage()
@@ -135,16 +155,31 @@ public sealed partial class LevelsViewModel : ObservableObject
 
         Levels.Clear();
         long currentSeed = _gameViewModel.CurrentSeed;
+        long maxUnlocked = _progressStore.GetMaxUnlockedLevel();
         for (long seed = PageStartSeed; seed <= endSeed; seed++)
         {
             bool completed = _progressStore.IsCompleted(seed);
+            bool locked = seed > maxUnlocked;
             bool current = seed == currentSeed;
+            int? bestMoves = completed ? _progressStore.GetBestMoves(seed) : null;
+            string movesBadgeText = bestMoves is int moves
+                ? _localization.FormatMovesCount(moves)
+                : string.Empty;
             Levels.Add(
                 new LevelTileItem(
                     seed,
                     completed,
                     current,
-                    _localization.FormatLevelTileDescription(seed, completed, current)
+                    locked,
+                    bestMoves,
+                    movesBadgeText,
+                    _localization.FormatLevelTileDescription(
+                        seed,
+                        completed,
+                        current,
+                        bestMoves,
+                        locked
+                    )
                 )
             );
         }

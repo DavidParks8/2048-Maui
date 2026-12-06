@@ -11,10 +11,12 @@ public sealed class GameProgressStore
     internal const string KeySavedGame = "chromasort.progress.currentGame";
     internal const string KeyCompletedSeeds = "chromasort.progress.completedSeeds";
     internal const string KeyLastSeed = "chromasort.progress.lastSeed";
+    internal const string KeyMaxUnlockedLevel = "chromasort.progress.maxUnlockedLevel";
 
     private readonly IPreferencesService _preferences;
     private readonly int _maxStoredCompletedSeeds;
-    private readonly HashSet<long> _completedSeeds;
+    private readonly Dictionary<long, int> _completedBestMoves;
+    private long _maxUnlockedLevel;
 
     public GameProgressStore(IPreferencesService preferences)
         : this(preferences, DefaultMaxStoredCompletedSeeds) { }
@@ -23,32 +25,74 @@ public sealed class GameProgressStore
     {
         _preferences = preferences;
         _maxStoredCompletedSeeds = Math.Max(1, maxStoredCompletedSeeds);
-        _completedSeeds = LoadCompletedSeeds();
+        _completedBestMoves = LoadCompletedLevels();
+        _maxUnlockedLevel = ComputeInitialMaxUnlockedLevel();
     }
 
-    public bool IsCompleted(long seed) => _completedSeeds.Contains(seed);
+    public bool IsCompleted(long seed) => _completedBestMoves.ContainsKey(seed);
 
-    public int CompletedCount => _completedSeeds.Count;
+    public long GetMaxUnlockedLevel() => _maxUnlockedLevel;
 
-    public void MarkCompleted(long seed)
+    public bool IsUnlocked(long seed) =>
+        seed >= LevelGenerator.MinSeed && seed <= _maxUnlockedLevel;
+
+    public int? GetBestMoves(long seed) =>
+        _completedBestMoves.TryGetValue(seed, out int moves) && moves > 0 ? moves : null;
+
+    public int CompletedCount => _completedBestMoves.Count;
+
+    public void MarkCompleted(long seed, int moves = 0)
     {
-        if (!_completedSeeds.Add(seed))
-        {
-            return;
-        }
+        bool unlockedAdvanced = AdvanceMaxUnlockedIfEligible(seed);
 
-        long[] ordered = _completedSeeds.Order().TakeLast(_maxStoredCompletedSeeds).ToArray();
-        if (ordered.Length < _completedSeeds.Count)
+        int sanitizedMoves = Math.Max(0, moves);
+        if (_completedBestMoves.TryGetValue(seed, out int existing))
         {
-            _completedSeeds.Clear();
-            foreach (long s in ordered)
+            // Only update when we learn a move count for a legacy record or beat the previous best.
+            if (sanitizedMoves <= 0 || (existing > 0 && sanitizedMoves >= existing))
             {
-                _completedSeeds.Add(s);
+                if (unlockedAdvanced)
+                {
+                    _preferences.SetLong(KeyMaxUnlockedLevel, _maxUnlockedLevel);
+                }
+
+                return;
             }
         }
 
+        _completedBestMoves[seed] = sanitizedMoves;
+        AdvanceMaxUnlockedIfEligible(seed);
+        _preferences.SetLong(KeyMaxUnlockedLevel, _maxUnlockedLevel);
+
+        long[] orderedSeeds = _completedBestMoves
+            .Keys.Order()
+            .TakeLast(_maxStoredCompletedSeeds)
+            .ToArray();
+
+        if (orderedSeeds.Length < _completedBestMoves.Count)
+        {
+            Dictionary<long, int> trimmed = new(orderedSeeds.Length);
+            foreach (long s in orderedSeeds)
+            {
+                trimmed[s] = _completedBestMoves[s];
+            }
+
+            _completedBestMoves.Clear();
+            foreach (KeyValuePair<long, int> entry in trimmed)
+            {
+                _completedBestMoves[entry.Key] = entry.Value;
+            }
+        }
+
+        CompletedLevelDto[] levels = new CompletedLevelDto[orderedSeeds.Length];
+        for (int i = 0; i < orderedSeeds.Length; i++)
+        {
+            long s = orderedSeeds[i];
+            levels[i] = new CompletedLevelDto(s, _completedBestMoves[s]);
+        }
+
         string json = JsonSerializer.Serialize(
-            new CompletedSeedsDto(ordered),
+            new CompletedSeedsDto(orderedSeeds, levels),
             ChromaSortJsonContext.Default.CompletedSeedsDto
         );
         _preferences.SetString(KeyCompletedSeeds, json);
@@ -78,26 +122,68 @@ public sealed class GameProgressStore
                 ChromaSortGameEngine? restored = ChromaSortGameEngine.TryRestore(dto);
                 if (restored is not null)
                 {
-                    return restored;
+                    if (restored.IsWon)
+                    {
+                        MarkCompleted(restored.Seed, restored.MoveCount);
+                    }
+
+                    if (IsUnlocked(restored.Seed))
+                    {
+                        return restored;
+                    }
                 }
             }
             catch (JsonException)
             {
-                // Corrupt save falls back cleanly to last valid seed.
+                // Corrupt save falls back cleanly to highest unlocked level.
             }
         }
 
+        long maxUnlocked = GetMaxUnlockedLevel();
         long seed = Math.Clamp(
             _preferences.GetLong(KeyLastSeed, LevelGenerator.MinSeed),
             LevelGenerator.MinSeed,
-            LevelGenerator.MaxSeed
+            maxUnlocked
         );
         return ChromaSortGameEngine.FromSeed(seed);
     }
 
-    private HashSet<long> LoadCompletedSeeds()
+    private long ComputeInitialMaxUnlockedLevel()
     {
-        HashSet<long> result = [];
+        long stored = Math.Clamp(
+            _preferences.GetLong(KeyMaxUnlockedLevel, LevelGenerator.MinSeed),
+            LevelGenerator.MinSeed,
+            LevelGenerator.MaxSeed
+        );
+        long level = stored;
+        while (level < LevelGenerator.MaxSeed && _completedBestMoves.ContainsKey(level))
+        {
+            level++;
+        }
+
+        return level;
+    }
+
+    private bool AdvanceMaxUnlockedIfEligible(long completedSeed)
+    {
+        if (completedSeed != _maxUnlockedLevel || _maxUnlockedLevel >= LevelGenerator.MaxSeed)
+        {
+            return false;
+        }
+
+        long next = _maxUnlockedLevel + 1;
+        while (next < LevelGenerator.MaxSeed && _completedBestMoves.ContainsKey(next))
+        {
+            next++;
+        }
+
+        _maxUnlockedLevel = next;
+        return true;
+    }
+
+    private Dictionary<long, int> LoadCompletedLevels()
+    {
+        Dictionary<long, int> result = [];
         string? json = _preferences.GetString(KeyCompletedSeeds);
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -116,7 +202,29 @@ public sealed class GameProgressStore
                 {
                     if (seed >= LevelGenerator.MinSeed && seed <= LevelGenerator.MaxSeed)
                     {
-                        result.Add(seed);
+                        result.TryAdd(seed, 0);
+                    }
+                }
+            }
+
+            if (dto?.Levels is not null)
+            {
+                foreach (CompletedLevelDto? level in dto.Levels)
+                {
+                    if (
+                        level is not null
+                        && level.Seed >= LevelGenerator.MinSeed
+                        && level.Seed <= LevelGenerator.MaxSeed
+                    )
+                    {
+                        int moves = Math.Max(0, level.BestMoves);
+                        if (
+                            !result.TryGetValue(level.Seed, out int existing)
+                            || (moves > 0 && (existing == 0 || moves < existing))
+                        )
+                        {
+                            result[level.Seed] = moves;
+                        }
                     }
                 }
             }

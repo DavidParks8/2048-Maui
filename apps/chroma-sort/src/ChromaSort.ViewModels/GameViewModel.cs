@@ -138,6 +138,11 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     public void LoadSeed(long seed)
     {
         long clamped = Math.Clamp(seed, LevelGenerator.MinSeed, LevelGenerator.MaxSeed);
+        if (!_progressStore.IsUnlocked(clamped))
+        {
+            return;
+        }
+
         _engine = ChromaSortGameEngine.FromSeed(clamped);
         _progressStore.SaveCurrentGame(_engine);
         SyncFullBoardFromEngine(notifyReload: true);
@@ -206,7 +211,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
 
         if (result.IsLevelWon)
         {
-            _progressStore.MarkCompleted(_engine.Seed);
+            _progressStore.MarkCompleted(_engine.Seed, _engine.MoveCount);
             IsCurrentLevelCompleted = true;
             IsLevelCleared = true;
             LevelClearedSummary = _localization.FormatLevelClearedSummary(

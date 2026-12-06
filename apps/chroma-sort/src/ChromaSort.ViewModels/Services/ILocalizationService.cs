@@ -33,6 +33,13 @@ public interface ILocalizationService
     string FormatStuckAnnouncement();
     string FormatLevelClearedAnnouncement(long seed, int moves);
     string FormatLevelRangeTitle(long startSeed, long endSeed);
-    string FormatLevelTileDescription(long seed, bool isCompleted, bool isCurrent);
+    string FormatLevelTileDescription(
+        long seed,
+        bool isCompleted,
+        bool isCurrent,
+        int? bestMoves = null,
+        bool isLocked = false
+    );
     string FormatInvalidSeedError(long minSeed, long maxSeed);
+    string FormatLevelLockedError(long level, long maxUnlockedLevel);
 }

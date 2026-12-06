@@ -242,7 +242,13 @@ public sealed class MauiLocalizationService : ILocalizationService
     public string FormatLevelRangeTitle(long startSeed, long endSeed) =>
         string.Format(CultureInfo.CurrentCulture, AppStrings.LevelRangeFormat, startSeed, endSeed);
 
-    public string FormatLevelTileDescription(long seed, bool isCompleted, bool isCurrent)
+    public string FormatLevelTileDescription(
+        long seed,
+        bool isCompleted,
+        bool isCurrent,
+        int? bestMoves = null,
+        bool isLocked = false
+    )
     {
         string text = string.Format(
             CultureInfo.CurrentCulture,
@@ -251,7 +257,17 @@ public sealed class MauiLocalizationService : ILocalizationService
         );
         if (isCompleted)
         {
-            text += AppStrings.LevelTileCompletedSuffix;
+            text += bestMoves is int moves
+                ? string.Format(
+                    CultureInfo.CurrentCulture,
+                    AppStrings.LevelTileCompletedWithMovesSuffixFormat,
+                    FormatMovesCount(moves)
+                )
+                : AppStrings.LevelTileCompletedSuffix;
+        }
+        else if (isLocked)
+        {
+            text += AppStrings.LevelTileLockedSuffix;
         }
 
         if (isCurrent)
@@ -264,4 +280,12 @@ public sealed class MauiLocalizationService : ILocalizationService
 
     public string FormatInvalidSeedError(long minSeed, long maxSeed) =>
         string.Format(CultureInfo.CurrentCulture, AppStrings.InvalidSeedFormat, minSeed, maxSeed);
+
+    public string FormatLevelLockedError(long level, long maxUnlockedLevel) =>
+        string.Format(
+            CultureInfo.CurrentCulture,
+            AppStrings.LevelLockedErrorFormat,
+            level,
+            maxUnlockedLevel
+        );
 }

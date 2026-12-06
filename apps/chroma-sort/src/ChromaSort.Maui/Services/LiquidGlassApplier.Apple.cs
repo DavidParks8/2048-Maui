@@ -15,13 +15,85 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
     private readonly ConditionalWeakTable<UIView, GlassState> _states = [];
     private readonly HashSet<UIView> _applying = [];
 
-    private sealed class GlassState(UIVisualEffectView effectView)
+    private sealed class GlassEffectView(UIVisualEffect effect) : UIVisualEffectView(effect)
     {
-        public UIVisualEffectView EffectView { get; } = effectView;
+        public double CornerRadius { get; set; }
+        public bool UsesNativeGlass { get; set; }
+        public bool EnableShadow { get; set; }
+        public nfloat LastAppliedRadius { get; set; }
+
+        public override void LayoutSubviews()
+        {
+            base.LayoutSubviews();
+            ApplyGeometry(animate: false);
+        }
+
+        public void ApplyGeometry(bool animate)
+        {
+            if (CornerRadius <= 0 || Bounds.Width <= 0 || Bounds.Height <= 0)
+            {
+                return;
+            }
+
+            double max = Math.Min(Bounds.Width, Bounds.Height) / 2.0;
+            nfloat r = (nfloat)Math.Min(CornerRadius, max);
+            bool shouldAnimate = animate && LastAppliedRadius > 0 && LastAppliedRadius != r;
+            LastAppliedRadius = r;
+
+            void Apply()
+            {
+                if (UsesNativeGlass && UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
+                {
+                    Layer.MasksToBounds = false;
+                    Layer.CornerRadius = 0;
+                    CornerConfiguration = UICornerConfiguration.CreateCorners(
+                        UICornerRadius.CreateFixed(r)
+                    );
+                }
+                else
+                {
+                    Layer.CornerRadius = r;
+                    Layer.CornerCurve = CACornerCurve.Continuous;
+                    Layer.MasksToBounds = true;
+                }
+
+                if (Superview is UIView root)
+                {
+                    root.Layer.CornerRadius = r;
+                    root.Layer.CornerCurve = CACornerCurve.Continuous;
+                    root.Layer.MasksToBounds = !EnableShadow;
+
+                    if (EnableShadow)
+                    {
+                        root.Layer.ShadowPath = UIBezierPath.FromRoundedRect(root.Bounds, r).CGPath;
+                    }
+                    else
+                    {
+                        root.Layer.ShadowPath = null;
+                    }
+                }
+            }
+
+            if (!shouldAnimate)
+            {
+                Apply();
+            }
+            else
+            {
+                CATransaction.Begin();
+                CATransaction.AnimationDuration = 0.15;
+                Apply();
+                CATransaction.Commit();
+            }
+        }
+    }
+
+    private sealed class GlassState(GlassEffectView effectView)
+    {
+        public GlassEffectView EffectView { get; } = effectView;
         public LiquidGlassEffectType LastType { get; set; }
         public bool LastInteractive { get; set; }
         public Color? LastTintColor { get; set; }
-        public nfloat LastAppliedRadius { get; set; }
         public VisualElement? SubscribedElement { get; set; }
     }
 
@@ -56,6 +128,12 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             return;
         }
 
+        // On macOS/iOS 26+, UIGlassEffect uses UICornerConfiguration and must not have
+        // MasksToBounds/CornerRadius forced onto its internal backdrop layers or child views.
+        bool usesNativeGlass =
+            effectType is LiquidGlassEffectType.Regular or LiquidGlassEffectType.Clear
+            && UIDevice.CurrentDevice.CheckSystemVersion(26, 0);
+
         root.Opaque = false;
         root.BackgroundColor = UIColor.Clear;
         root.Layer.BackgroundColor = UIColor.Clear.CGColor;
@@ -82,24 +160,17 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         {
             UnsubscribeElement(state);
             state.SubscribedElement = element;
-            element.SizeChanged += OnHostSizeChanged;
             element.HandlerChanging += OnHostHandlerChanging;
         }
 
-        UpdateCornerRadius(root, view, state, reduceMotion, enableShadow);
-        UpdateShadow(root, view, enableShadow);
+        state.EffectView.CornerRadius = ResolveCornerRadius(view);
+        state.EffectView.UsesNativeGlass = usesNativeGlass;
+        state.EffectView.EnableShadow = enableShadow;
+        UpdateShadow(root, enableShadow);
+        state.EffectView.ApplyGeometry(animate: !reduceMotion);
 
-        // Suppress cross-platform fallback border stroke when Liquid Glass provides the native rim.
         root.Layer.BorderWidth = 0;
         root.Layer.BorderColor = UIColor.Clear.CGColor;
-    }
-
-    private void OnHostSizeChanged(object? sender, EventArgs e)
-    {
-        if (sender is VisualElement ve && ve.Handler is not null)
-        {
-            ve.Handler.UpdateValue(LiquidGlass.MappingName);
-        }
     }
 
     private void OnHostHandlerChanging(object? sender, HandlerChangingEventArgs e)
@@ -117,7 +188,6 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             return;
         }
 
-        state.SubscribedElement.SizeChanged -= OnHostSizeChanged;
         state.SubscribedElement.HandlerChanging -= OnHostHandlerChanging;
         state.SubscribedElement = null;
     }
@@ -142,30 +212,35 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
                     isInteractive,
                     ToPlatformTint(tintColor)
                 );
+                ApplyEffectContentTint(existing.EffectView, effectType, tintColor);
                 existing.LastType = effectType;
                 existing.LastInteractive = isInteractive;
                 existing.LastTintColor = tintColor;
             }
 
+            // BorderHandler.MapContent calls ClearSubviews(), which removes our effectView
+            // if Background mapped before Content. Re-attach at index 0 whenever detached.
+            if (existing.EffectView.Superview != root)
+            {
+                AttachEffectView(root, existing.EffectView);
+            }
+            else if (root.Subviews.Length > 0 && root.Subviews[0] != existing.EffectView)
+            {
+                root.SendSubviewToBack(existing.EffectView);
+            }
+
             return existing;
         }
 
-        UIVisualEffectView effectView = new(
+        GlassEffectView effectView = new(
             CreateEffect(effectType, isInteractive, ToPlatformTint(tintColor))
         )
         {
             TranslatesAutoresizingMaskIntoConstraints = false,
             UserInteractionEnabled = false,
         };
-        effectView.Layer.MasksToBounds = true;
-
-        root.InsertSubview(effectView, 0);
-        NSLayoutConstraint.ActivateConstraints([
-            effectView.TopAnchor.ConstraintEqualTo(root.TopAnchor),
-            effectView.LeadingAnchor.ConstraintEqualTo(root.LeadingAnchor),
-            effectView.TrailingAnchor.ConstraintEqualTo(root.TrailingAnchor),
-            effectView.BottomAnchor.ConstraintEqualTo(root.BottomAnchor),
-        ]);
+        ApplyEffectContentTint(effectView, effectType, tintColor);
+        AttachEffectView(root, effectView);
 
         GlassState state = new(effectView)
         {
@@ -175,6 +250,38 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         };
         _states.Add(root, state);
         return state;
+    }
+
+    private static void AttachEffectView(UIView root, GlassEffectView effectView)
+    {
+        root.InsertSubview(effectView, 0);
+        NSLayoutConstraint.ActivateConstraints([
+            effectView.TopAnchor.ConstraintEqualTo(root.TopAnchor),
+            effectView.LeadingAnchor.ConstraintEqualTo(root.LeadingAnchor),
+            effectView.TrailingAnchor.ConstraintEqualTo(root.TrailingAnchor),
+            effectView.BottomAnchor.ConstraintEqualTo(root.BottomAnchor),
+        ]);
+    }
+
+    private static void ApplyEffectContentTint(
+        UIVisualEffectView effectView,
+        LiquidGlassEffectType effectType,
+        Color? tintColor
+    )
+    {
+        if (effectType == LiquidGlassEffectType.Modal)
+        {
+            effectView.ContentView.BackgroundColor =
+                tintColor?.ToPlatform() ?? UIColor.SecondarySystemBackground.ColorWithAlpha(0.78f);
+        }
+        else if (!UIDevice.CurrentDevice.CheckSystemVersion(26, 0) && tintColor is not null)
+        {
+            effectView.ContentView.BackgroundColor = tintColor.ToPlatform();
+        }
+        else
+        {
+            effectView.ContentView.BackgroundColor = UIColor.Clear;
+        }
     }
 
     private void Remove(UIView root)
@@ -198,9 +305,14 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
     private static UIVisualEffect CreateEffect(
         LiquidGlassEffectType effectType,
         bool isInteractive,
-        UIColor tint
+        UIColor? tint
     )
     {
+        if (effectType == LiquidGlassEffectType.Modal)
+        {
+            return UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemThickMaterial);
+        }
+
         if (UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
         {
             UIGlassEffectStyle style =
@@ -208,7 +320,11 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
                     ? UIGlassEffectStyle.Clear
                     : UIGlassEffectStyle.Regular;
             UIGlassEffect glass = UIGlassEffect.Create(style);
-            glass.TintColor = tint;
+            if (tint is not null)
+            {
+                glass.TintColor = tint;
+            }
+
             glass.Interactive = isInteractive;
             return glass;
         }
@@ -216,62 +332,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         return UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemMaterial);
     }
 
-    private static UIColor ToPlatformTint(Color? tint) =>
-        tint is not null ? tint.ToPlatform() : UIColor.Clear;
-
-    private static void UpdateCornerRadius(
-        UIView root,
-        IView view,
-        GlassState state,
-        bool reduceMotion,
-        bool enableShadow
-    )
-    {
-        double radius = ResolveCornerRadius(view);
-        if (radius <= 0)
-        {
-            return;
-        }
-
-        nfloat r = (nfloat)radius;
-        CoreGraphics.CGRect bounds = root.Bounds;
-        if (bounds.Width > 0 && bounds.Height > 0)
-        {
-            double max = Math.Min(bounds.Width, bounds.Height) / 2.0;
-            r = (nfloat)Math.Min(radius, max);
-        }
-
-        bool animate = !reduceMotion && state.LastAppliedRadius > 0 && state.LastAppliedRadius != r;
-        state.LastAppliedRadius = r;
-
-        void ApplyRadius()
-        {
-            state.EffectView.Layer.CornerRadius = r;
-            state.EffectView.Layer.CornerCurve = CACornerCurve.Continuous;
-            root.Layer.CornerRadius = r;
-            root.Layer.CornerCurve = CACornerCurve.Continuous;
-            root.Layer.MasksToBounds = !enableShadow;
-
-            foreach (CALayer sublayer in root.Layer.Sublayers ?? [])
-            {
-                sublayer.CornerRadius = r;
-                sublayer.CornerCurve = CACornerCurve.Continuous;
-                sublayer.MasksToBounds = true;
-            }
-        }
-
-        if (!animate)
-        {
-            ApplyRadius();
-        }
-        else
-        {
-            CATransaction.Begin();
-            CATransaction.AnimationDuration = 0.15;
-            ApplyRadius();
-            CATransaction.Commit();
-        }
-    }
+    private static UIColor? ToPlatformTint(Color? tint) => tint?.ToPlatform();
 
     private static double ResolveCornerRadius(IView view)
     {
@@ -296,7 +357,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         return 0;
     }
 
-    private static void UpdateShadow(UIView root, IView view, bool enableShadow)
+    private static void UpdateShadow(UIView root, bool enableShadow)
     {
         if (!enableShadow)
         {
@@ -308,21 +369,9 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         root.ClipsToBounds = false;
         root.Layer.MasksToBounds = false;
         root.Layer.ShadowColor = UIColor.Black.CGColor;
-        root.Layer.ShadowOpacity = 0.10f;
-        root.Layer.ShadowRadius = 14;
+        root.Layer.ShadowOpacity = 0.14f;
+        root.Layer.ShadowRadius = 16;
         root.Layer.ShadowOffset = new(0, 6);
-
-        nfloat radius = (nfloat)ResolveCornerRadius(view);
-        if (root.Bounds.Width > 0 && root.Bounds.Height > 0 && radius > 0)
-        {
-            nfloat clamped = (nfloat)
-                Math.Min(radius, Math.Min(root.Bounds.Width, root.Bounds.Height) / 2.0);
-            root.Layer.ShadowPath = UIBezierPath.FromRoundedRect(root.Bounds, clamped).CGPath;
-        }
-        else
-        {
-            root.Layer.ShadowPath = null;
-        }
     }
 }
 
@@ -347,9 +396,30 @@ internal sealed class LiquidGlassInitializer(LiquidGlassApplier applier) : IMaui
                 }
             }
         );
+        BorderHandler.Mapper.AppendToMapping(
+            nameof(IBorderView.Content),
+            (handler, view) =>
+            {
+                if (
+                    view is BindableObject b
+                    && LiquidGlass.GetEffectType(b) != LiquidGlassEffectType.None
+                )
+                {
+                    applier.Apply(handler, view);
+                }
+            }
+        );
         ContentViewHandler.Mapper.AppendToMapping(
             LiquidGlass.MappingName,
             (handler, view) => applier.Apply(handler, view)
+        );
+        PickerHandler.Mapper.AppendToMapping(
+            "AppleSettingsPicker",
+            (handler, _) =>
+            {
+                handler.PlatformView.BorderStyle = UITextBorderStyle.None;
+                handler.PlatformView.BackgroundColor = UIColor.Clear;
+            }
         );
     }
 }

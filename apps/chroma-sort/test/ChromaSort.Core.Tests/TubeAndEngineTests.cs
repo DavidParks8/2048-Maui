@@ -287,7 +287,14 @@ public sealed class TubeAndEngineTests
         Assert.AreEqual(0, nullMoveItem.MoveCount);
 
         // CompletedSeedsDto round-trips cleanly via source-generated JSON context.
-        CompletedSeedsDto completed = new([1, 5, 42]);
+        CompletedSeedsDto completed = new(
+            [1, 5, 42],
+            [
+                new CompletedLevelDto(1, 10),
+                new CompletedLevelDto(5, 18),
+                new CompletedLevelDto(42, 24),
+            ]
+        );
         string completedJson = JsonSerializer.Serialize(
             completed,
             ChromaSortJsonContext.Default.CompletedSeedsDto
@@ -298,5 +305,6 @@ public sealed class TubeAndEngineTests
         );
         Assert.IsNotNull(roundTripped);
         CollectionAssert.AreEqual(completed.Seeds, roundTripped.Seeds);
+        CollectionAssert.AreEqual(completed.Levels, roundTripped.Levels);
     }
 }

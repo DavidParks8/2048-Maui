@@ -1,5 +1,6 @@
 using ChromaSort.ViewModels.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace ChromaSort.ViewModels;
 
@@ -7,6 +8,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly SettingsStore _settingsStore;
     private readonly IAccessibilitySettingsService _accessibilitySettings;
+    private readonly INavigationService _navigation;
     private bool _isInitializing;
     private bool _disposed;
 
@@ -43,15 +45,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public SettingsViewModel(
         SettingsStore settingsStore,
-        IAccessibilitySettingsService accessibilitySettings
+        IAccessibilitySettingsService accessibilitySettings,
+        INavigationService navigation
     )
     {
         _settingsStore = settingsStore;
         _accessibilitySettings = accessibilitySettings;
+        _navigation = navigation;
         _accessibilitySettings.AccessibilitySettingsChanged += OnAccessibilityChanged;
 
         LoadFromStore();
     }
+
+    [RelayCommand]
+    private Task GoBackAsync() => _navigation.GoBackAsync();
 
     public void LoadFromStore()
     {

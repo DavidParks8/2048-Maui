@@ -5,6 +5,7 @@ public enum LiquidGlassEffectType
     None = 0,
     Regular = 1,
     Clear = 2,
+    Modal = 3,
 }
 
 /// <summary>

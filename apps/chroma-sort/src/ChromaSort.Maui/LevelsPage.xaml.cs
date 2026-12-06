@@ -35,10 +35,10 @@ public partial class LevelsPage : ContentPage
 
         int span = width switch
         {
-            >= 900 => 10,
-            >= 680 => 8,
-            >= 500 => 6,
-            _ => 5,
+            >= 900 => 8,
+            >= 680 => 6,
+            >= 500 => 5,
+            _ => 4,
         };
 
         if (LevelsGridLayout.Span != span)
@@ -55,9 +55,9 @@ public partial class LevelsPage : ContentPage
         }
     }
 
-    private void OnLevelTileClicked(object? sender, EventArgs e)
+    private void OnLevelTileTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is Button button && button.CommandParameter is long seed)
+        if (e.Parameter is long seed)
         {
             _viewModel.SelectLevelCommand.Execute(seed);
         }

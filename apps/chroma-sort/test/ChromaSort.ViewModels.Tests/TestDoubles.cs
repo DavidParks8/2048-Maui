@@ -122,9 +122,18 @@ internal sealed class TestLocalizationService : ILocalizationService
     public string FormatLevelRangeTitle(long startSeed, long endSeed) =>
         $"Levels {startSeed} - {endSeed}";
 
-    public string FormatLevelTileDescription(long seed, bool isCompleted, bool isCurrent) =>
-        $"Level {seed}{(isCompleted ? ", completed" : "")}{(isCurrent ? ", current" : "")}";
+    public string FormatLevelTileDescription(
+        long seed,
+        bool isCompleted,
+        bool isCurrent,
+        int? bestMoves = null,
+        bool isLocked = false
+    ) =>
+        $"Level {seed}{(isCompleted ? (bestMoves is int m ? $", completed in {m} moves" : ", completed") : (isLocked ? ", locked" : ""))}{(isCurrent ? ", current" : "")}";
 
     public string FormatInvalidSeedError(long minSeed, long maxSeed) =>
         $"Enter {minSeed} to {maxSeed}.";
+
+    public string FormatLevelLockedError(long level, long maxUnlockedLevel) =>
+        $"Level {level} is locked. Unlock up to {maxUnlockedLevel} first.";
 }

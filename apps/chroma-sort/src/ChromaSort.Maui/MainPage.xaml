@@ -31,10 +31,10 @@
         x:Name="HeaderContainer"
         AutomationId="LevelsButton"
         StrokeShape="RoundRectangle 26"
-        StrokeThickness="0.5"
+        StrokeThickness="{OnPlatform Default=0.5, iOS=0, MacCatalyst=0}"
         Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
         Background="{AppThemeBinding Light={StaticResource ControlSurfaceLight}, Dark={StaticResource ControlSurfaceDark}}"
-        Padding="18,10"
+        Padding="20,10"
         MinimumHeightRequest="48"
         HorizontalOptions="Center"
         VerticalOptions="Center"
@@ -55,16 +55,41 @@
           InputTransparent="True"
         >
           <!-- Compact 2x2 Levels Grid Icon -->
-          <Path
-            Data="M1,1 H6.5 V6.5 H1 Z M9.5,1 H15 V6.5 H9.5 Z M1,9.5 H6.5 V15 H1 Z M9.5,9.5 H15 V15 H9.5 Z"
-            Stroke="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
-            StrokeThickness="1.6"
-            StrokeLineJoin="Round"
-            WidthRequest="16"
-            HeightRequest="16"
+          <Grid
+            RowDefinitions="6,6"
+            ColumnDefinitions="6,6"
+            RowSpacing="2"
+            ColumnSpacing="2"
+            WidthRequest="14"
+            HeightRequest="14"
             VerticalOptions="Center"
             AutomationProperties.IsInAccessibleTree="False"
-          />
+          >
+            <BoxView
+              Grid.Row="0"
+              Grid.Column="0"
+              CornerRadius="1.5"
+              Background="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+            />
+            <BoxView
+              Grid.Row="0"
+              Grid.Column="1"
+              CornerRadius="1.5"
+              Background="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+            />
+            <BoxView
+              Grid.Row="1"
+              Grid.Column="0"
+              CornerRadius="1.5"
+              Background="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+            />
+            <BoxView
+              Grid.Row="1"
+              Grid.Column="1"
+              CornerRadius="1.5"
+              Background="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+            />
+          </Grid>
 
           <Label
             Text="{Binding LevelTitle}"
@@ -124,8 +149,8 @@
         x:Name="StatusBanner"
         AutomationId="StatusBanner"
         StrokeShape="RoundRectangle 22"
-        StrokeThickness="0.5"
-        Padding="16,9"
+        StrokeThickness="{OnPlatform Default=0.5, iOS=0, MacCatalyst=0}"
+        Padding="20,10"
         HorizontalOptions="Center"
         VerticalOptions="Center"
         Background="{AppThemeBinding Light={StaticResource InfoBgLight}, Dark={StaticResource InfoBgDark}}"
@@ -151,6 +176,7 @@
           Text="{Binding StatusBannerText}"
           FontSize="14"
           FontAttributes="Bold"
+          LineBreakMode="WordWrap"
           HorizontalTextAlignment="Center"
           VerticalTextAlignment="Center"
           TextColor="{AppThemeBinding Light={StaticResource InfoTextLight}, Dark={StaticResource InfoTextDark}}"
@@ -183,7 +209,7 @@
       <Border
         x:Name="ActionsContainer"
         StrokeShape="RoundRectangle 30"
-        StrokeThickness="0.5"
+        StrokeThickness="{OnPlatform Default=0.5, iOS=0, MacCatalyst=0}"
         Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
         Background="{AppThemeBinding Light={StaticResource ControlSurfaceLight}, Dark={StaticResource ControlSurfaceDark}}"
         Padding="10,4"
@@ -367,7 +393,7 @@
         HorizontalOptions="Center"
         VerticalOptions="Center"
         MaximumWidthRequest="360"
-        components:LiquidGlass.EffectType="Regular"
+        components:LiquidGlass.EffectType="Modal"
         components:LiquidGlass.CornerRadius="32"
         components:LiquidGlass.EnableShadowEffect="True"
       >

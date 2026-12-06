@@ -276,11 +276,15 @@ public sealed class GameAndSubViewModelTests
     }
 
     [TestMethod]
-    public void SettingsStoreAndViewModel_HandlesValidationPersistenceAndAccessibilityEvents()
+    public async Task SettingsStoreAndViewModel_HandlesValidationPersistenceAndAccessibilityEvents()
     {
-        var (game, settings, _, prefs, _, haptics, accessibility, _, theme) = CreateFixture();
+        var (game, settings, _, prefs, _, haptics, accessibility, navigation, theme) =
+            CreateFixture();
         using var _ = game;
-        using SettingsViewModel settingsVm = new(settings, accessibility);
+        using SettingsViewModel settingsVm = new(settings, accessibility, navigation);
+
+        await settingsVm.GoBackCommand.ExecuteAsync(null);
+        await navigation.Received(1).GoBackAsync();
 
         settingsVm.SelectedPaletteIndex = (int)ColorPaletteKind.ColorblindSafe;
         settingsVm.ShowPatterns = true;
@@ -349,33 +353,77 @@ public sealed class GameAndSubViewModelTests
         InMemoryPreferencesService prefs = new();
         GameProgressStore store = new(prefs, maxStoredCompletedSeeds: 3);
 
-        // Save an active game with one move and verify reload restores it.
-        ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(5);
-        engine.TryMove(0, 5);
+        // Save an active game on an unlocked level (seed 1) with one move and verify reload restores it.
+        ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(1);
+        engine.TryMove(0, 3);
         store.SaveCurrentGame(engine);
 
         GameProgressStore reopened = new(prefs, maxStoredCompletedSeeds: 3);
+        Assert.AreEqual(1, reopened.GetMaxUnlockedLevel());
+        Assert.IsTrue(reopened.IsUnlocked(1));
+        Assert.IsFalse(reopened.IsUnlocked(2));
+
         ChromaSortGameEngine restored = reopened.LoadOrCreateInitialGame();
-        Assert.AreEqual(5, restored.Seed);
+        Assert.AreEqual(1, restored.Seed);
         Assert.AreEqual(1, restored.MoveCount);
 
-        // Completed seeds dedupe, cap at maxStoredCompletedSeeds, and reload.
-        reopened.MarkCompleted(1);
-        reopened.MarkCompleted(1); // duplicate no-op
-        reopened.MarkCompleted(2);
-        reopened.MarkCompleted(3);
-        reopened.MarkCompleted(4); // trims seed 1
+        // Completed levels track best (fewest) moves, advance sequential unlocks, cap at maxStoredCompletedSeeds, and reload.
+        reopened.MarkCompleted(1, 14);
+        Assert.AreEqual(2, reopened.GetMaxUnlockedLevel());
+        reopened.MarkCompleted(1, 20); // worse move count ignored
+        Assert.AreEqual(14, reopened.GetBestMoves(1));
+        reopened.MarkCompleted(1, 10); // better move count updates
+        Assert.AreEqual(10, reopened.GetBestMoves(1));
+        reopened.MarkCompleted(2, 12);
+        Assert.AreEqual(3, reopened.GetMaxUnlockedLevel());
+        reopened.MarkCompleted(3); // legacy 0 moves -> completed, null best moves
+        Assert.AreEqual(4, reopened.GetMaxUnlockedLevel());
+        Assert.IsNull(reopened.GetBestMoves(3));
+        reopened.MarkCompleted(3, 9); // fills in moves for legacy completion
+        Assert.AreEqual(9, reopened.GetBestMoves(3));
+        reopened.MarkCompleted(4, 8); // trims seed 1, advances unlock to 5
         Assert.AreEqual(3, reopened.CompletedCount);
         Assert.IsFalse(reopened.IsCompleted(1));
         Assert.IsTrue(reopened.IsCompleted(4));
+        Assert.AreEqual(8, reopened.GetBestMoves(4));
+        Assert.AreEqual(5, reopened.GetMaxUnlockedLevel());
 
         GameProgressStore reloadedCompleted = new(prefs, maxStoredCompletedSeeds: 3);
         Assert.AreEqual(3, reloadedCompleted.CompletedCount);
         Assert.IsTrue(reloadedCompleted.IsCompleted(4));
+        Assert.AreEqual(8, reloadedCompleted.GetBestMoves(4));
+        Assert.AreEqual(9, reloadedCompleted.GetBestMoves(3));
+        Assert.AreEqual(5, reloadedCompleted.GetMaxUnlockedLevel());
 
-        // Corrupt JSON falls back cleanly to clamped lastSeed.
+        // Legacy completed-seeds JSON (without levels array or maxUnlocked) only unlocks sequentially from 1.
+        prefs.Remove(GameProgressStore.KeyMaxUnlockedLevel);
+        prefs.SetString(GameProgressStore.KeyCompletedSeeds, "{\"seeds\":[1,7]}");
+        GameProgressStore legacyStore = new(prefs);
+        Assert.IsTrue(legacyStore.IsCompleted(1));
+        Assert.IsTrue(legacyStore.IsCompleted(7));
+        Assert.AreEqual(2, legacyStore.GetMaxUnlockedLevel());
+        Assert.IsTrue(legacyStore.IsUnlocked(2));
+        Assert.IsFalse(legacyStore.IsUnlocked(3));
+        Assert.IsNull(legacyStore.GetBestMoves(7));
+
+        // Restoring an already-won saved game backfills its move count and unlocks the next level.
+        ChromaSortGameEngine wonEngine = ChromaSortGameEngine.FromSeed(1);
+        while (!wonEngine.IsWon)
+        {
+            SolverResult hint = wonEngine.FindHint();
+            Assert.IsTrue(hint.FirstMove.HasValue);
+            wonEngine.TryMove(hint.FirstMove.Value.FromTube, hint.FirstMove.Value.ToTube);
+        }
+
+        legacyStore.SaveCurrentGame(wonEngine);
+        ChromaSortGameEngine restoredWon = legacyStore.LoadOrCreateInitialGame();
+        Assert.IsTrue(restoredWon.IsWon);
+        Assert.AreEqual(wonEngine.MoveCount, legacyStore.GetBestMoves(1));
+
+        // Corrupt JSON falls back cleanly to clamped unlocked level.
         prefs.SetString(GameProgressStore.KeySavedGame, "{not valid json");
         prefs.SetString(GameProgressStore.KeyCompletedSeeds, "{also invalid");
+        prefs.SetLong(GameProgressStore.KeyMaxUnlockedLevel, 20);
         prefs.SetLong(GameProgressStore.KeyLastSeed, 17);
 
         GameProgressStore recovered = new(prefs);
@@ -384,33 +432,73 @@ public sealed class GameAndSubViewModelTests
         Assert.AreEqual(17, fallbackEngine.Seed);
         Assert.AreEqual(0, fallbackEngine.MoveCount);
 
-        // Valid JSON with invalid seed falls back to lastSeed too.
+        // Saved game on a locked level falls back cleanly to highest unlocked level.
+        prefs.SetLong(GameProgressStore.KeyMaxUnlockedLevel, 2);
+        prefs.SetLong(GameProgressStore.KeyLastSeed, 17);
+        prefs.SetString(GameProgressStore.KeySavedGame, "{\"seed\":17,\"moves\":[]}");
+        GameProgressStore clampedStore = new(prefs);
+        Assert.AreEqual(2, clampedStore.LoadOrCreateInitialGame().Seed);
+
+        // Valid JSON with invalid seed falls back to clamped lastSeed too.
         prefs.SetString(GameProgressStore.KeySavedGame, "{\"seed\":0,\"moves\":[]}");
-        Assert.AreEqual(17, recovered.LoadOrCreateInitialGame().Seed);
+        Assert.AreEqual(2, clampedStore.LoadOrCreateInitialGame().Seed);
     }
 
     [TestMethod]
-    public async Task LevelsViewModel_ValidatesJumpToSeedPagesAndSelectsLevel()
+    public async Task LevelsViewModel_EnforcesSequentialUnlocksAndShowsMoveCounts()
     {
         var (game, _, progress, _, _, _, _, navigation, _) = CreateFixture();
         using var _ = game;
         LevelsViewModel levelsVm = new(game, progress, new TestLocalizationService(), navigation);
 
-        // Page 1 boundaries.
+        // Initially only Level 1 is unlocked; Jump-to-Level card stays hidden until >50 unlocked.
         Assert.AreEqual(1, levelsVm.PageStartSeed);
+        Assert.IsFalse(levelsVm.ShowJumpToLevel);
         Assert.IsFalse(levelsVm.CanPreviousPage);
         Assert.IsTrue(levelsVm.CanNextPage);
+        Assert.IsFalse(levelsVm.Levels[0].IsLocked);
+        Assert.IsTrue(levelsVm.Levels[1].IsLocked);
+        StringAssert.Contains(levelsVm.Levels[1].SemanticDescription, "locked");
+
+        // Selecting a locked level is a no-op and does not navigate.
+        await levelsVm.SelectLevelCommand.ExecuteAsync(2);
+        Assert.AreEqual(1, game.CurrentSeed);
+        await navigation.DidNotReceive().GoBackAsync();
+
+        // LoadSeed also refuses locked levels directly.
+        game.LoadSeed(2);
+        Assert.AreEqual(1, game.CurrentSeed);
+
+        // Back button command navigates back cleanly.
+        await levelsVm.GoBackCommand.ExecuteAsync(null);
+        await navigation.Received(1).GoBackAsync();
+
+        // Attempting to jump to a locked level reports a locked validation error.
+        levelsVm.SeedInputText = "2";
+        await levelsVm.JumpToSeedCommand.ExecuteAsync(null);
+        Assert.IsTrue(levelsVm.HasValidationError);
+        StringAssert.Contains(levelsVm.SeedValidationError, "locked");
+
+        // Complete Levels 1..55 sequentially so Jump-to-Level becomes visible and Level 56 unlocks.
+        for (long level = 1; level <= 55; level++)
+        {
+            progress.MarkCompleted(level, 10 + (int)(level % 5));
+        }
+
+        levelsVm.RefreshForCurrentSeed();
+        Assert.IsTrue(levelsVm.ShowJumpToLevel);
+        Assert.AreEqual(56, progress.GetMaxUnlockedLevel());
+
+        // PreviousPage / NextPage stepping.
         levelsVm.PreviousPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
-
-        // NextPage & PreviousPage stepping.
         levelsVm.NextPageCommand.Execute(null);
         Assert.AreEqual(51, levelsVm.PageStartSeed);
         Assert.IsTrue(levelsVm.CanPreviousPage);
         levelsVm.PreviousPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
 
-        // Invalid seeds (0, negative, non-numeric, > MaxSeed).
+        // Invalid level numbers (0, negative, non-numeric, > MaxSeed).
         foreach (string bad in new[] { "0", "-10", "abc", "1000000000" })
         {
             levelsVm.SeedInputText = bad;
@@ -418,22 +506,36 @@ public sealed class GameAndSubViewModelTests
             Assert.IsTrue(levelsVm.HasValidationError, $"Expected validation error for '{bad}'");
         }
 
-        // Valid jump to max seed + NextPage boundary check.
-        levelsVm.SeedInputText = LevelGenerator.MaxSeed.ToString();
+        // Valid jump to an unlocked level (42) succeeds and navigates back.
+        levelsVm.SeedInputText = "42";
         await levelsVm.JumpToSeedCommand.ExecuteAsync(null);
         Assert.IsFalse(levelsVm.HasValidationError);
-        Assert.AreEqual(LevelGenerator.MaxSeed, game.CurrentSeed);
-        await navigation.Received(1).GoBackAsync();
-
-        levelsVm.RefreshForCurrentSeed();
-        Assert.IsFalse(levelsVm.CanNextPage);
-        long lastPageStart = levelsVm.PageStartSeed;
-        levelsVm.NextPageCommand.Execute(null);
-        Assert.AreEqual(lastPageStart, levelsVm.PageStartSeed);
-
-        // SelectLevelCommand loads seed and navigates back.
-        await levelsVm.SelectLevelCommand.ExecuteAsync(42);
         Assert.AreEqual(42, game.CurrentSeed);
         await navigation.Received(2).GoBackAsync();
+
+        // SelectLevelCommand loads unlocked level 56 and navigates back.
+        await levelsVm.SelectLevelCommand.ExecuteAsync(56);
+        Assert.AreEqual(56, game.CurrentSeed);
+        await navigation.Received(3).GoBackAsync();
+
+        // Completed level tiles expose their best move count badge; unlocked-incomplete tiles do not.
+        levelsVm.RefreshForCurrentSeed();
+        LevelTileItem completedTile = levelsVm.Levels.Single(item => item.Seed == 55);
+        Assert.IsTrue(completedTile.IsCompleted);
+        Assert.IsFalse(completedTile.IsLocked);
+        Assert.IsTrue(completedTile.HasMovesBadge);
+        Assert.AreEqual(10, completedTile.BestMoves);
+        StringAssert.Contains(completedTile.MovesBadgeText, "10");
+        StringAssert.Contains(completedTile.SemanticDescription, "10 moves");
+
+        LevelTileItem unlockedIncompleteTile = levelsVm.Levels.Single(item => item.Seed == 56);
+        Assert.IsFalse(unlockedIncompleteTile.IsCompleted);
+        Assert.IsFalse(unlockedIncompleteTile.IsLocked);
+        Assert.IsFalse(unlockedIncompleteTile.HasMovesBadge);
+        Assert.IsNull(unlockedIncompleteTile.BestMoves);
+
+        LevelTileItem lockedTile = levelsVm.Levels.Single(item => item.Seed == 57);
+        Assert.IsTrue(lockedTile.IsLocked);
+        Assert.IsFalse(lockedTile.HasMovesBadge);
     }
 }

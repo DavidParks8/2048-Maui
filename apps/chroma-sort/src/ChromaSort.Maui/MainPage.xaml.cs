@@ -23,7 +23,6 @@ public partial class MainPage : ContentPage
     private ChromaLayoutKind? _lastLayoutKind;
     private ChromaPageLayout _currentLayout;
     private bool _isVictoryModalShown;
-    private bool _isPageVisible;
     private bool? _lastToolbarIsDark;
 
     partial void ConnectDisplayRegions();
@@ -51,7 +50,9 @@ public partial class MainPage : ContentPage
         RootLayout.SizeChanged += OnRootLayoutSizeChanged;
         RootLayout.NativeLayoutUpdated += OnNativeLayoutUpdated;
         RootLayout.HandlerChanged += OnRootLayoutHandlerChanged;
+        Unloaded += OnPageUnloaded;
 
+        SubscribeRuntimeEvents();
         SyncTubeViewsFromViewModel();
         UpdateToolbarIcons();
         SyncVictoryModalVisibility(animate: false);
@@ -60,7 +61,6 @@ public partial class MainPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _isPageVisible = true;
         _viewModel.RefreshAccessibilityState();
         SubscribeRuntimeEvents();
         ConnectDisplayRegions();
@@ -86,12 +86,17 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
-        _isPageVisible = false;
+        EndBoardPostureTransition();
+        _animator.CancelAll(_tubeViews);
+        base.OnDisappearing();
+    }
+
+    private void OnPageUnloaded(object? sender, EventArgs e)
+    {
         UnsubscribeRuntimeEvents();
         EndBoardPostureTransition();
         _animator.CancelAll(_tubeViews);
         DisconnectDisplayRegions();
-        base.OnDisappearing();
     }
 
     private void SubscribeRuntimeEvents()
@@ -272,7 +277,9 @@ public partial class MainPage : ContentPage
             _viewModel.EffectiveReduceMotion,
             onVictoryModalReady: () =>
             {
-                if (_isPageVisible && _viewModel.IsLevelCleared)
+                bool isCurrentPage =
+                    Shell.Current is null || ReferenceEquals(Shell.Current.CurrentPage, this);
+                if (isCurrentPage && _viewModel.IsLevelCleared)
                 {
                     SyncVictoryModalVisibility(animate: !_viewModel.EffectiveReduceMotion);
                 }

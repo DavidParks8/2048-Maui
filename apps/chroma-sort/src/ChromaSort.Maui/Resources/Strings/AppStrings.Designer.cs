@@ -68,9 +68,13 @@ public static class AppStrings
     public static string PreviousPageButton => Get(nameof(PreviousPageButton));
     public static string NextPageButton => Get(nameof(NextPageButton));
     public static string InvalidSeedFormat => Get(nameof(InvalidSeedFormat));
+    public static string LevelLockedErrorFormat => Get(nameof(LevelLockedErrorFormat));
     public static string LevelTileDescriptionFormat => Get(nameof(LevelTileDescriptionFormat));
     public static string LevelTileCompletedSuffix => Get(nameof(LevelTileCompletedSuffix));
+    public static string LevelTileCompletedWithMovesSuffixFormat =>
+        Get(nameof(LevelTileCompletedWithMovesSuffixFormat));
     public static string LevelTileCurrentSuffix => Get(nameof(LevelTileCurrentSuffix));
+    public static string LevelTileLockedSuffix => Get(nameof(LevelTileLockedSuffix));
 
     public static string SettingsPageTitle => Get(nameof(SettingsPageTitle));
     public static string PreviewSection => Get(nameof(PreviewSection));

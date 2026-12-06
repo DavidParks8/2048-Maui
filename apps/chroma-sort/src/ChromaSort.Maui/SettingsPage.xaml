@@ -10,6 +10,10 @@
   SafeAreaEdges="Container"
   Background="{AppThemeBinding Light={StaticResource NativeSettingsBackgroundLight}, Dark={StaticResource NativeSettingsBackgroundDark}}"
 >
+  <Shell.BackButtonBehavior>
+    <BackButtonBehavior Command="{Binding GoBackCommand}" />
+  </Shell.BackButtonBehavior>
+
   <ScrollView Padding="16">
     <VerticalStackLayout Spacing="20" MaximumWidthRequest="680" HorizontalOptions="Fill">
       <!-- Live Accessibility Bar Preview -->
@@ -54,22 +58,38 @@
         >
           <VerticalStackLayout Spacing="0">
             <!-- Color Palette -->
-            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
               <Label
                 Grid.Column="0"
                 Text="{x:Static strings:AppStrings.ColorPaletteLabel}"
                 FontSize="17"
                 VerticalTextAlignment="Center"
+                Margin="0,0,6,0"
               />
               <Picker
                 x:Name="PalettePicker"
                 AutomationId="PalettePicker"
                 Grid.Column="1"
                 SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
+                HorizontalOptions="Fill"
                 HorizontalTextAlignment="End"
+                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
                 FontSize="16"
                 MinimumHeightRequest="44"
                 SemanticProperties.Description="{x:Static strings:AppStrings.ColorPaletteLabel}"
+              />
+              <Path
+                Grid.Column="2"
+                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                StrokeThickness="1.5"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="9"
+                HeightRequest="13"
+                VerticalOptions="Center"
+                InputTransparent="True"
+                AutomationProperties.IsInAccessibleTree="False"
               />
             </Grid>
 
@@ -94,7 +114,9 @@
                 AutomationId="PatternsSwitch"
                 Grid.Column="1"
                 IsToggled="{Binding ShowPatterns, Mode=TwoWay}"
+                HorizontalOptions="End"
                 VerticalOptions="Center"
+                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.BarPatternsLabel}"
               />
             </Grid>
@@ -106,22 +128,38 @@
             />
 
             <!-- Bar Labels -->
-            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
               <Label
                 Grid.Column="0"
                 Text="{x:Static strings:AppStrings.BarLabelsLabel}"
                 FontSize="17"
                 VerticalTextAlignment="Center"
+                Margin="0,0,6,0"
               />
               <Picker
                 x:Name="LabelModePicker"
                 AutomationId="LabelModePicker"
                 Grid.Column="1"
                 SelectedIndex="{Binding SelectedLabelModeIndex, Mode=TwoWay}"
+                HorizontalOptions="Fill"
                 HorizontalTextAlignment="End"
+                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
                 FontSize="16"
                 MinimumHeightRequest="44"
                 SemanticProperties.Description="{x:Static strings:AppStrings.BarLabelsLabel}"
+              />
+              <Path
+                Grid.Column="2"
+                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                StrokeThickness="1.5"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="9"
+                HeightRequest="13"
+                VerticalOptions="Center"
+                InputTransparent="True"
+                AutomationProperties.IsInAccessibleTree="False"
               />
             </Grid>
 
@@ -149,7 +187,9 @@
                 AutomationId="HighContrastSwitch"
                 Grid.Column="1"
                 IsToggled="{Binding HighContrastBorders, Mode=TwoWay}"
+                HorizontalOptions="End"
                 VerticalOptions="Center"
+                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.HighContrastBordersLabel}"
               />
             </Grid>
@@ -195,7 +235,9 @@
                 AutomationId="ReduceMotionSwitch"
                 Grid.Column="1"
                 IsToggled="{Binding ReduceMotion, Mode=TwoWay}"
+                HorizontalOptions="End"
                 VerticalOptions="Center"
+                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.ReduceMotionLabel}"
               />
             </Grid>
@@ -221,7 +263,9 @@
                 AutomationId="HapticsSwitch"
                 Grid.Column="1"
                 IsToggled="{Binding HapticsEnabled, Mode=TwoWay}"
+                HorizontalOptions="End"
                 VerticalOptions="Center"
+                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.HapticsLabel}"
               />
             </Grid>
@@ -244,22 +288,38 @@
           Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
           Padding="16,4"
         >
-          <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
             <Label
               Grid.Column="0"
               Text="{x:Static strings:AppStrings.ThemeLabel}"
               FontSize="17"
               VerticalTextAlignment="Center"
+              Margin="0,0,6,0"
             />
             <Picker
               x:Name="AppearancePicker"
               AutomationId="AppearancePicker"
               Grid.Column="1"
               SelectedIndex="{Binding SelectedAppearanceIndex, Mode=TwoWay}"
+              HorizontalOptions="Fill"
               HorizontalTextAlignment="End"
+              TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
               FontSize="16"
               MinimumHeightRequest="44"
               SemanticProperties.Description="{x:Static strings:AppStrings.ThemeLabel}"
+            />
+            <Path
+              Grid.Column="2"
+              Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+              Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+              StrokeThickness="1.5"
+              StrokeLineCap="Round"
+              StrokeLineJoin="Round"
+              WidthRequest="9"
+              HeightRequest="13"
+              VerticalOptions="Center"
+              InputTransparent="True"
+              AutomationProperties.IsInAccessibleTree="False"
             />
           </Grid>
         </Border>

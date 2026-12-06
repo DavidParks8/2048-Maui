@@ -97,6 +97,9 @@ public sealed class TubeView : ContentView
         _hiddenTopBarsCount = 0;
         _wasSelected = viewModel.IsSelected;
         _liftProgress = viewModel.IsSelected ? 1f : 0f;
+        _lastBackgroundColor = null;
+        _lastStrokeColor = null;
+        _lastStrokeThickness = -1;
 
         _frame.AutomationId = $"Tube_{viewModel.DisplayNumber}";
         viewModel.PresentationUpdated += OnPresentationUpdated;
