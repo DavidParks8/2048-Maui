@@ -18,7 +18,61 @@ on:
         required: false
         default: 'false'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      twenty_forty_eight: ${{ steps.detect.outputs.twenty_forty_eight }}
+      good_movies: ${{ steps.detect.outputs.good_movies }}
+      chroma_sort: ${{ steps.detect.outputs.chroma_sort }}
+    steps:
+    - name: Detect changed areas
+      id: detect
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        tfe=false
+        gm=false
+        cs=false
+
+        if [ "$EVENT_NAME" != "pull_request" ]; then
+          tfe=true
+          gm=true
+          cs=true
+        else
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if echo "$files" | grep -qE '^(Directory\.Build\.props|Directory\.Packages\.props|global\.json)$'; then
+            tfe=true
+            gm=true
+            cs=true
+          else
+            echo "$files" | grep -qE '^(apps/twenty-forty-eight/|\.github/scripts/distribute-testflight\.mjs$)' && tfe=true || true
+            echo "$files" | grep -qE '^apps/good-movies/' && gm=true || true
+            echo "$files" | grep -qE '^apps/chroma-sort/' && cs=true || true
+            if [ "$tfe" = false ] && [ "$gm" = false ] && [ "$cs" = false ] && echo "$files" | grep -Fqx '.github/workflows/build-and-test.yml'; then
+              tfe=true
+              gm=true
+              cs=true
+            fi
+          fi
+        fi
+
+        echo "twenty_forty_eight=$tfe" >> "$GITHUB_OUTPUT"
+        echo "good_movies=$gm" >> "$GITHUB_OUTPUT"
+        echo "chroma_sort=$cs" >> "$GITHUB_OUTPUT"
+
   twenty-forty-eight-testflight-distribute:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.distribute_existing_build != '' || inputs.inspect_descriptions == 'true')
     runs-on: ubuntu-latest
@@ -41,7 +95,8 @@ jobs:
       run: node .github/scripts/distribute-testflight.mjs
 
   twenty-forty-eight-android:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.twenty_forty_eight == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: macos-latest
     permissions:
       contents: read
@@ -82,7 +137,8 @@ jobs:
         MAUI_TARGET_PLATFORM: android
 
   twenty-forty-eight-unit-tests:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.twenty_forty_eight == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -119,7 +175,8 @@ jobs:
         path: 'TestResults/*.cobertura.xml'
 
   twenty-forty-eight-ios:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.twenty_forty_eight == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: xcode-27
     permissions:
       contents: read
@@ -253,7 +310,8 @@ jobs:
       run: node .github/scripts/distribute-testflight.mjs
 
   twenty-forty-eight-windows:
-    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
+    needs: changes
+    if: needs.changes.outputs.twenty_forty_eight == 'true' && github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -283,7 +341,8 @@ jobs:
         MAUI_TARGET_PLATFORM: windows
 
   good-movies-unit-tests:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.good_movies == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -309,7 +368,8 @@ jobs:
       run: dotnet test --project apps/good-movies/test/GoodMovies.ViewModels.Tests/GoodMovies.ViewModels.Tests.csproj --configuration Release -f net11.0
 
   good-movies-ios-simulator:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.good_movies == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: xcode-27
     permissions:
       contents: read
@@ -360,7 +420,8 @@ jobs:
       run: dotnet build apps/good-movies/src/GoodMovies.Maui/GoodMovies.Maui.csproj --configuration Release -f net11.0-ios -p:RuntimeIdentifier=$IOS_SIM_RID -p:CodesignKey=- -p:GoodMoviesUseSampleData=false -p:RequireTmdbToken=true
 
   chroma-sort-unit-tests:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.chroma_sort == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -383,7 +444,8 @@ jobs:
       run: dotnet test --project apps/chroma-sort/test/ChromaSort.ViewModels.Tests/ChromaSort.ViewModels.Tests.csproj --configuration Release -f net11.0
 
   chroma-sort-ios-simulator:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.chroma_sort == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: xcode-27
     permissions:
       contents: read
@@ -432,7 +494,8 @@ jobs:
         test "$(plutil -extract UIApplicationSceneManifest.UIApplicationSupportsMultipleScenes raw -o - "$PLIST")" = "false"
 
   chroma-sort-android:
-    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    needs: changes
+    if: needs.changes.outputs.chroma_sort == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'))
     runs-on: macos-latest
     permissions:
       contents: read
@@ -471,7 +534,8 @@ jobs:
         MAUI_TARGET_PLATFORM: android
 
   chroma-sort-windows:
-    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
+    needs: changes
+    if: needs.changes.outputs.chroma_sort == 'true' && github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
     runs-on: windows-latest
     permissions:
       contents: read
