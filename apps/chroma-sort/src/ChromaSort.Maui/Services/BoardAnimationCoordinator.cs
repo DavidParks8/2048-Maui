@@ -27,6 +27,7 @@ public sealed class BoardAnimationCoordinator
     private TubeView? _activeDestinationTube;
     private int _flightRevision;
     private int _confettiRevision;
+    private bool _flightActive;
 
     public BoardAnimationCoordinator(GraphicsView overlayView, BoardOverlayDrawable drawable)
     {
@@ -37,6 +38,7 @@ public sealed class BoardAnimationCoordinator
     public void CancelFlightAndSnap()
     {
         _flightRevision++;
+        _flightActive = false;
         _overlayView.AbortAnimation(FlightAnimationName);
         _overlayView.AbortAnimation(BurstAnimationName);
         _drawable.ClearFlyingBars();
@@ -48,7 +50,11 @@ public sealed class BoardAnimationCoordinator
             _activeDestinationTube = null;
         }
 
-        _overlayView.Invalidate();
+        SyncOverlayVisibility();
+        if (_overlayView.Opacity > 0)
+        {
+            _overlayView.Invalidate();
+        }
     }
 
     public void CancelAll(IReadOnlyList<TubeView> tubes)
@@ -67,7 +73,19 @@ public sealed class BoardAnimationCoordinator
             tubes[i].Scale = 1;
         }
 
-        _overlayView.Invalidate();
+        _overlayView.Opacity = 0;
+    }
+
+    private void SyncOverlayVisibility()
+    {
+        // Use Opacity (not IsVisible) so toggling idle state never triggers a Grid re-layout
+        // on frame 0 and preserves valid overlay dimensions for confetti/flight coordinates.
+        double target =
+            _flightActive || _drawable.BurstRing.Active || _drawable.IsConfettiActive ? 1 : 0;
+        if (_overlayView.Opacity != target)
+        {
+            _overlayView.Opacity = target;
+        }
     }
 
     public void AnimateMove(
@@ -158,6 +176,8 @@ public sealed class BoardAnimationCoordinator
         }
 
         _activeDestinationTube = toView;
+        _flightActive = true;
+        SyncOverlayVisibility();
         toView.SetHiddenTopBarsCount(barCount);
 
         const double perBarDurationMs = 230;
@@ -249,10 +269,10 @@ public sealed class BoardAnimationCoordinator
                     return;
                 }
 
+                _flightActive = false;
                 _drawable.ClearFlyingBars();
                 toView.SetHiddenTopBarsCount(0);
                 _activeDestinationTube = null;
-                _overlayView.Invalidate();
 
                 if (e.DestinationCompleted && !e.IsUndo)
                 {
@@ -262,6 +282,12 @@ public sealed class BoardAnimationCoordinator
                 if (e.IsLevelWon)
                 {
                     PlayLevelVictoryCelebration(tubes, palette, onVictoryModalReady);
+                }
+
+                SyncOverlayVisibility();
+                if (_overlayView.Opacity > 0)
+                {
+                    _overlayView.Invalidate();
                 }
             }
         );
@@ -307,6 +333,7 @@ public sealed class BoardAnimationCoordinator
             Progress = 0f,
             Color = colors.Fill,
         };
+        SyncOverlayVisibility();
 
         int revision = _flightRevision;
         Animation burst = new(
@@ -333,7 +360,11 @@ public sealed class BoardAnimationCoordinator
                 if (revision == _flightRevision)
                 {
                     _drawable.BurstRing.Active = false;
-                    _overlayView.Invalidate();
+                    SyncOverlayVisibility();
+                    if (_overlayView.Opacity > 0)
+                    {
+                        _overlayView.Invalidate();
+                    }
                 }
             }
         );
@@ -424,6 +455,7 @@ public sealed class BoardAnimationCoordinator
 
         _drawable.IsConfettiActive = true;
         _drawable.ConfettiAlpha = 1f;
+        SyncOverlayVisibility();
 
         const double durationSec = 1.65;
         double lastTimeSec = 0;
@@ -479,7 +511,11 @@ public sealed class BoardAnimationCoordinator
 
                 _drawable.IsConfettiActive = false;
                 _drawable.ConfettiAlpha = 0f;
-                _overlayView.Invalidate();
+                SyncOverlayVisibility();
+                if (_overlayView.Opacity > 0)
+                {
+                    _overlayView.Invalidate();
+                }
                 if (!modalTriggered)
                 {
                     modalTriggered = true;

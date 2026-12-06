@@ -26,6 +26,13 @@ public static class ChromaSortSolver
     public const int MaxSupportedTubes = 16;
     public const int DefaultHintBudget = 25_000;
     public const int DefaultVerifyBudget = 12_000;
+    private const int MaxRetainedCapacity = 4_096;
+
+    [ThreadStatic]
+    private static HashSet<CanonicalStateKey>? t_visited;
+
+    [ThreadStatic]
+    private static PriorityQueue<SearchNode, int>? t_queue;
 
     public static SolverResult Solve(
         ReadOnlySpan<Tube> tubes,
@@ -57,9 +64,45 @@ public static class ChromaSortSolver
             initial[i] = tubes[i].Packed;
         }
 
-        HashSet<CanonicalStateKey> visited = new(256);
-        PriorityQueue<SearchNode, int> queue = new(256);
+        HashSet<CanonicalStateKey> visited = t_visited ??= new HashSet<CanonicalStateKey>(256);
+        PriorityQueue<SearchNode, int> queue = t_queue ??= new PriorityQueue<SearchNode, int>(256);
+        visited.Clear();
+        queue.Clear();
 
+        try
+        {
+            return SolveCore(in initial, tubeCount, maxExpandedStates, visited, queue);
+        }
+        finally
+        {
+            if (visited.Count > MaxRetainedCapacity)
+            {
+                t_visited = null;
+            }
+            else
+            {
+                visited.Clear();
+            }
+
+            if (queue.Count > MaxRetainedCapacity)
+            {
+                t_queue = null;
+            }
+            else
+            {
+                queue.Clear();
+            }
+        }
+    }
+
+    private static SolverResult SolveCore(
+        in TubePack16 initial,
+        int tubeCount,
+        int maxExpandedStates,
+        HashSet<CanonicalStateKey> visited,
+        PriorityQueue<SearchNode, int> queue
+    )
+    {
         visited.Add(CanonicalStateKey.Create(in initial, tubeCount));
         queue.Enqueue(
             new SearchNode(initial, FirstMove: null, Depth: 0),

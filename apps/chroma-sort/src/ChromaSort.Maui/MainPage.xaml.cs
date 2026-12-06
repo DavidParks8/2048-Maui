@@ -22,6 +22,12 @@ public partial class MainPage : ContentPage
 
     private ChromaLayoutKind? _lastLayoutKind;
     private ChromaPageLayout _currentLayout;
+    private Rect _lastLayoutBounds;
+    private Rect? _lastLayoutFold;
+    private int _lastLayoutTubeCount = -1;
+    private bool _lastLayoutHasStatus;
+    private string? _lastLayoutStatusText;
+    private bool _hasComputedLayout;
     private bool _isVictoryModalShown;
     private bool? _lastToolbarIsDark;
 
@@ -156,14 +162,20 @@ public partial class MainPage : ContentPage
     {
         UpdateToolbarIcons();
         RefreshAllTubesVisuals();
-        BoardAnimationOverlay.Invalidate();
+        if (BoardAnimationOverlay.Opacity > 0)
+        {
+            BoardAnimationOverlay.Invalidate();
+        }
     }
 
     private void OnVisualSettingsChanged(object? sender, EventArgs e)
     {
         UpdateToolbarIcons();
         RefreshAllTubesVisuals();
-        BoardAnimationOverlay.Invalidate();
+        if (BoardAnimationOverlay.Opacity > 0)
+        {
+            BoardAnimationOverlay.Invalidate();
+        }
     }
 
     private void UpdateToolbarIcons()
@@ -184,7 +196,6 @@ public partial class MainPage : ContentPage
 
     private void OnLevelPillTapped(object? sender, TappedEventArgs e)
     {
-        PulseElement(HeaderContainer);
         if (_viewModel.OpenLevelsCommand.CanExecute(null))
         {
             _viewModel.OpenLevelsCommand.Execute(null);
@@ -244,9 +255,7 @@ public partial class MainPage : ContentPage
         if (
             e.PropertyName
             is nameof(GameViewModel.HasStatusBanner)
-                or nameof(GameViewModel.LevelTitle)
-                or nameof(GameViewModel.MovesText)
-                or nameof(GameViewModel.IsCurrentLevelCompleted)
+                or nameof(GameViewModel.StatusBannerText)
         )
         {
             UpdateResponsiveLayout();
@@ -265,7 +274,7 @@ public partial class MainPage : ContentPage
         _animator.CancelAll(_tubeViews);
         HideVictoryModalImmediate();
         SyncTubeViewsFromViewModel();
-        UpdateResponsiveLayout();
+        UpdateResponsiveLayout(force: true);
     }
 
     private void OnMoveAnimated(object? sender, BarMoveAnimationEventArgs e)
@@ -338,7 +347,7 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void UpdateResponsiveLayout()
+    private void UpdateResponsiveLayout(bool force = false)
     {
         double width = RootLayout.Width;
         double height = RootLayout.Height;
@@ -350,6 +359,21 @@ public partial class MainPage : ContentPage
         Rect bounds = new(0, 0, width, height);
         Rect? fold = null;
         GetDisplayRegions(ref bounds, ref fold);
+
+        bool hasStatus = _viewModel.HasStatusBanner;
+        string? statusText = hasStatus ? _viewModel.StatusBannerText : null;
+        if (
+            !force
+            && _hasComputedLayout
+            && _lastLayoutBounds == bounds
+            && _lastLayoutFold == fold
+            && _lastLayoutTubeCount == _tubeViews.Count
+            && _lastLayoutHasStatus == hasStatus
+            && string.Equals(_lastLayoutStatusText, statusText, StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
 
         // Apply outer safe padding inside the clear bounds.
         Rect padded = new(
@@ -363,9 +387,16 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        _hasComputedLayout = true;
+        _lastLayoutBounds = bounds;
+        _lastLayoutFold = fold;
+        _lastLayoutTubeCount = _tubeViews.Count;
+        _lastLayoutHasStatus = hasStatus;
+        _lastLayoutStatusText = statusText;
+
         double maxMeasureWidth = Math.Min(padded.Width, 680);
         Size headerMeasured = HeaderContainer.Measure(maxMeasureWidth, padded.Height);
-        Size statusMeasured = _viewModel.HasStatusBanner
+        Size statusMeasured = hasStatus
             ? StatusBanner.Measure(maxMeasureWidth, padded.Height)
             : Size.Zero;
         Size actionsMeasured = ActionsContainer.Measure(maxMeasureWidth, padded.Height);
@@ -420,21 +451,29 @@ public partial class MainPage : ContentPage
             double x = rowStartX + (col * (grid.TubeWidth + grid.HorizontalGap));
             double y = startY + (row * (grid.TubeHeight + grid.VerticalGap));
 
-            AbsoluteLayout.SetLayoutFlags(_tubeViews[i], AbsoluteLayoutFlags.None);
-            AbsoluteLayout.SetLayoutBounds(
-                _tubeViews[i],
-                new Rect(x, y, grid.TubeWidth, grid.TubeHeight)
-            );
+            SetBounds(_tubeViews[i], new LayoutRect(x, y, grid.TubeWidth, grid.TubeHeight));
         }
     }
 
     private static void SetBounds(View view, LayoutRect rect)
     {
+        Rect next = new(rect.X, rect.Y, Math.Max(0, rect.Width), Math.Max(0, rect.Height));
+        if (AbsoluteLayout.GetLayoutFlags(view) == AbsoluteLayoutFlags.None)
+        {
+            Rect existing = AbsoluteLayout.GetLayoutBounds(view);
+            if (
+                Math.Abs(existing.X - next.X) < 0.25
+                && Math.Abs(existing.Y - next.Y) < 0.25
+                && Math.Abs(existing.Width - next.Width) < 0.25
+                && Math.Abs(existing.Height - next.Height) < 0.25
+            )
+            {
+                return;
+            }
+        }
+
         AbsoluteLayout.SetLayoutFlags(view, AbsoluteLayoutFlags.None);
-        AbsoluteLayout.SetLayoutBounds(
-            view,
-            new Rect(rect.X, rect.Y, Math.Max(0, rect.Width), Math.Max(0, rect.Height))
-        );
+        AbsoluteLayout.SetLayoutBounds(view, next);
     }
 
     private void SyncVictoryModalVisibility(bool animate)

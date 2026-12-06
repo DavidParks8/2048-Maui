@@ -13,17 +13,26 @@ public sealed partial class MauiScreenReaderService(ILogger<MauiScreenReaderServ
             return;
         }
 
-        MainThread.BeginInvokeOnMainThread(() =>
+        if (MainThread.IsMainThread)
         {
-            try
-            {
-                SemanticScreenReader.Announce(message);
-            }
-            catch (Exception ex)
-            {
-                LogAnnounceFailed(logger, ex, message);
-            }
-        });
+            AnnounceCore(message);
+        }
+        else
+        {
+            MainThread.BeginInvokeOnMainThread(() => AnnounceCore(message));
+        }
+    }
+
+    private void AnnounceCore(string message)
+    {
+        try
+        {
+            SemanticScreenReader.Announce(message);
+        }
+        catch (Exception ex)
+        {
+            LogAnnounceFailed(logger, ex, message);
+        }
     }
 
     [LoggerMessage(

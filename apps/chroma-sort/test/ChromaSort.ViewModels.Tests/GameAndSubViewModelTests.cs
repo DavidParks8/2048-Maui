@@ -309,6 +309,11 @@ public sealed class GameAndSubViewModelTests
         Assert.IsTrue(game.EffectiveReduceMotion);
         theme.Received(1).ApplyAppearance(AppAppearanceMode.Dark);
 
+        // Changing label mode refreshes cached TubeViewModel descriptions immediately.
+        Assert.IsTrue(game.Tubes[0].SemanticDescription.Contains("B"));
+        settingsVm.SelectedLabelModeIndex = (int)BarLabelMode.None;
+        Assert.IsFalse(game.Tubes[0].SemanticDescription.Contains(" B,"));
+
         // Haptics disabled suppresses haptic calls.
         haptics.ClearReceivedCalls();
         game.TapTubeCommand.Execute(0);
@@ -470,6 +475,11 @@ public sealed class GameAndSubViewModelTests
         Assert.IsFalse(levelsVm.Levels[1].IsUnlocked);
         StringAssert.Contains(levelsVm.Levels[1].SemanticDescription, "locked");
 
+        // Redundant RefreshForCurrentSeed with unchanged state preserves the existing Levels list reference (zero rebuild).
+        IReadOnlyList<LevelTileItem> initialSnapshot = levelsVm.Levels;
+        levelsVm.RefreshForCurrentSeed();
+        Assert.AreSame(initialSnapshot, levelsVm.Levels);
+
         // NextPage does not advance into pages whose levels are all locked.
         levelsVm.NextPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
@@ -513,6 +523,11 @@ public sealed class GameAndSubViewModelTests
         Assert.AreEqual(100, levelsVm.PageEndSeed);
         Assert.IsTrue(levelsVm.CanPreviousPage);
         Assert.IsFalse(levelsVm.CanNextPage);
+        // RefreshForCurrentSeed snaps back to CurrentSeed's page even when seed & version didn't change.
+        levelsVm.RefreshForCurrentSeed();
+        Assert.AreEqual(1, levelsVm.PageStartSeed);
+        levelsVm.NextPageCommand.Execute(null);
+        Assert.AreEqual(51, levelsVm.PageStartSeed);
         levelsVm.PreviousPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
 

@@ -486,8 +486,23 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
             && SelectedTubeIndex < Tubes.Count
             && !_engine.GetTube(SelectedTubeIndex).IsEmpty;
 
-        byte selectedColor = hasSelection ? _engine.GetTube(SelectedTubeIndex).TopColor : (byte)0;
-        string selectedColorLabel = hasSelection ? FormatColorLabel(selectedColor) : string.Empty;
+        string selectedHint = string.Empty;
+        string validTargetHint = string.Empty;
+        string invalidTargetHint = string.Empty;
+        string defaultHint = string.Empty;
+
+        if (hasSelection)
+        {
+            byte selectedColor = _engine.GetTube(SelectedTubeIndex).TopColor;
+            string selectedColorLabel = FormatColorLabel(selectedColor);
+            selectedHint = _localization.FormatTubeSelectedHint();
+            validTargetHint = _localization.FormatTubeValidTargetHint(selectedColorLabel);
+            invalidTargetHint = _localization.FormatTubeInvalidTargetHint(selectedColorLabel);
+        }
+        else
+        {
+            defaultHint = _localization.FormatTubeDefaultHint();
+        }
 
         for (int i = 0; i < Tubes.Count; i++)
         {
@@ -501,7 +516,13 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 && i != SelectedTubeIndex
                 && _engine.CanMove(SelectedTubeIndex, i, out _);
 
-            string baseDesc = BuildTubeDescription(i + 1, state);
+            if (forceVisualRefresh || !vm.HasCachedBaseDescription || vm.State != state)
+            {
+                vm.CachedBaseDescription = BuildTubeDescription(i + 1, state);
+                vm.HasCachedBaseDescription = true;
+            }
+
+            string baseDesc = vm.CachedBaseDescription;
             if (isSelected)
             {
                 baseDesc = _localization.FormatTubeSelectedPrefix(baseDesc);
@@ -517,11 +538,11 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
 
             string hint = hasSelection
                 ? isSelected
-                    ? _localization.FormatTubeSelectedHint()
+                    ? selectedHint
                     : isValidTarget
-                        ? _localization.FormatTubeValidTargetHint(selectedColorLabel)
-                        : _localization.FormatTubeInvalidTargetHint(selectedColorLabel)
-                : _localization.FormatTubeDefaultHint();
+                        ? validTargetHint
+                        : invalidTargetHint
+                : defaultHint;
 
             vm.ApplyPresentation(
                 state,

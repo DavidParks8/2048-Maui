@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ChromaSort.Maui.Components;
 using ChromaSort.ViewModels;
 
 namespace ChromaSort.Maui;
@@ -6,11 +7,26 @@ namespace ChromaSort.Maui;
 public partial class LevelsPage : ContentPage
 {
     private readonly LevelsViewModel _viewModel;
+    private readonly Action<long> _onLevelSelected;
 
     public LevelsPage(LevelsViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _onLevelSelected = OnLevelSelected;
+
+        // Pre-compute Span before ItemsSource binds so wide windows (Mac Catalyst / iPad)
+        // avoid an initial Span=4 layout followed by a full re-layout on OnSizeAllocated.
+        double initialWidth = Application.Current?.Windows.FirstOrDefault()?.Width ?? 0;
+        if (initialWidth > 0)
+        {
+            UpdateSpanForWidth(initialWidth);
+        }
+
+        LevelsCollectionView.ItemTemplate = new DataTemplate(() =>
+            new LevelTileView(_onLevelSelected, IsDarkTheme)
+        );
+
         BindingContext = viewModel;
     }
 
@@ -19,6 +35,12 @@ public partial class LevelsPage : ContentPage
         base.OnAppearing();
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        if (Application.Current is not null)
+        {
+            Application.Current.RequestedThemeChanged -= OnRequestedThemeChanged;
+            Application.Current.RequestedThemeChanged += OnRequestedThemeChanged;
+        }
+
         _viewModel.RefreshForCurrentSeed();
         UpdateSpanForWidth(Width);
     }
@@ -26,6 +48,11 @@ public partial class LevelsPage : ContentPage
     protected override void OnDisappearing()
     {
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (Application.Current is not null)
+        {
+            Application.Current.RequestedThemeChanged -= OnRequestedThemeChanged;
+        }
+
         base.OnDisappearing();
     }
 
@@ -41,6 +68,14 @@ public partial class LevelsPage : ContentPage
         {
             UpdateSpanForWidth(Width);
         }
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e)
+    {
+        // Re-bind visible tiles so LevelTileView brushes reflect the new Light/Dark theme.
+        IReadOnlyList<LevelTileItem> current = _viewModel.Levels;
+        LevelsCollectionView.ItemsSource = null;
+        LevelsCollectionView.ItemsSource = current;
     }
 
     private void UpdateSpanForWidth(double width)
@@ -82,11 +117,26 @@ public partial class LevelsPage : ContentPage
         }
     }
 
-    private void OnLevelTileTapped(object? sender, TappedEventArgs e)
+    private void OnLevelSelected(long seed)
     {
-        if (e.Parameter is long seed && _viewModel.SelectLevelCommand.CanExecute(seed))
+        if (_viewModel.SelectLevelCommand.CanExecute(seed))
         {
             _viewModel.SelectLevelCommand.Execute(seed);
         }
+    }
+
+    private static bool IsDarkTheme()
+    {
+        if (Application.Current is null)
+        {
+            return false;
+        }
+
+        return Application.Current.UserAppTheme switch
+        {
+            AppTheme.Dark => true,
+            AppTheme.Light => false,
+            _ => Application.Current.RequestedTheme == AppTheme.Dark,
+        };
     }
 }

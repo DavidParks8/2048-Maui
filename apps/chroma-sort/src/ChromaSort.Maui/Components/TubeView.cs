@@ -56,13 +56,6 @@ public sealed class TubeView : ContentView
             Stroke = _strokeBrush,
             Padding = 0,
             Content = _canvasView,
-            Shadow = new Shadow
-            {
-                Brush = Brush.Black,
-                Offset = new Point(0, 4),
-                Radius = 12,
-                Opacity = 0.08f,
-            },
         };
         AutomationProperties.SetIsInAccessibleTree(_frame, true);
 

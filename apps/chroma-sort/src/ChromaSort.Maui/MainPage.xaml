@@ -207,6 +207,7 @@
       <AbsoluteLayout x:Name="TubesLayer" />
       <GraphicsView
         x:Name="BoardAnimationOverlay"
+        Opacity="0"
         InputTransparent="True"
         AutomationProperties.IsInAccessibleTree="False"
         ZIndex="50"

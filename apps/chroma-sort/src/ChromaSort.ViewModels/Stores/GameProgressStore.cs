@@ -41,6 +41,8 @@ public sealed class GameProgressStore
 
     public int CompletedCount => _completedBestMoves.Count;
 
+    public int Version { get; private set; }
+
     public void MarkCompleted(long seed, int moves = 0)
     {
         bool unlockedAdvanced = AdvanceMaxUnlockedIfEligible(seed);
@@ -54,6 +56,7 @@ public sealed class GameProgressStore
                 if (unlockedAdvanced)
                 {
                     _preferences.SetLong(KeyMaxUnlockedLevel, _maxUnlockedLevel);
+                    Version++;
                 }
 
                 return;
@@ -63,6 +66,7 @@ public sealed class GameProgressStore
         _completedBestMoves[seed] = sanitizedMoves;
         AdvanceMaxUnlockedIfEligible(seed);
         _preferences.SetLong(KeyMaxUnlockedLevel, _maxUnlockedLevel);
+        Version++;
 
         long[] orderedSeeds = _completedBestMoves
             .Keys.Order()

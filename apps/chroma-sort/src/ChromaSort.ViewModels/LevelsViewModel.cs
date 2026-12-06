@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using ChromaSort.Core;
 using ChromaSort.ViewModels.Services;
@@ -16,7 +15,11 @@ public sealed partial class LevelsViewModel : ObservableObject
     private readonly ILocalizationService _localization;
     private readonly INavigationService _navigation;
 
-    public ObservableCollection<LevelTileItem> Levels { get; } = [];
+    private long _lastSyncedSeed = -1;
+    private int _lastSyncedProgressVersion = -1;
+
+    [ObservableProperty]
+    private IReadOnlyList<LevelTileItem> _levels = [];
 
     [ObservableProperty]
     private long _pageStartSeed = LevelGenerator.MinSeed;
@@ -66,8 +69,24 @@ public sealed partial class LevelsViewModel : ObservableObject
     public void RefreshForCurrentSeed()
     {
         long current = _gameViewModel.CurrentSeed;
+        int progressVersion = _progressStore.Version;
         long pageIndex = (current - LevelGenerator.MinSeed) / PageSize;
-        PageStartSeed = LevelGenerator.MinSeed + (pageIndex * PageSize);
+        long expectedPageStart = LevelGenerator.MinSeed + (pageIndex * PageSize);
+
+        if (
+            _lastSyncedSeed == current
+            && _lastSyncedProgressVersion == progressVersion
+            && PageStartSeed == expectedPageStart
+            && Levels.Count > 0
+        )
+        {
+            return;
+        }
+
+        _lastSyncedSeed = current;
+        _lastSyncedProgressVersion = progressVersion;
+
+        PageStartSeed = expectedPageStart;
         SeedInputText = current.ToString(CultureInfo.InvariantCulture);
         SeedValidationError = string.Empty;
         HasValidationError = false;
@@ -162,10 +181,12 @@ public sealed partial class LevelsViewModel : ObservableObject
         CanNextPage = endSeed < LevelGenerator.MaxSeed && endSeed < maxUnlocked;
         ShowPaginationControls = CanPreviousPage || CanNextPage;
 
-        Levels.Clear();
+        int count = (int)(endSeed - PageStartSeed + 1);
+        LevelTileItem[] items = new LevelTileItem[count];
         long currentSeed = _gameViewModel.CurrentSeed;
-        for (long seed = PageStartSeed; seed <= endSeed; seed++)
+        for (int i = 0; i < count; i++)
         {
+            long seed = PageStartSeed + i;
             bool completed = _progressStore.IsCompleted(seed);
             bool locked = seed > maxUnlocked;
             bool current = seed == currentSeed;
@@ -173,23 +194,24 @@ public sealed partial class LevelsViewModel : ObservableObject
             string movesBadgeText = bestMoves is int moves
                 ? _localization.FormatMovesCount(moves)
                 : string.Empty;
-            Levels.Add(
-                new LevelTileItem(
+            items[i] = new LevelTileItem(
+                seed,
+                completed,
+                current,
+                locked,
+                bestMoves,
+                movesBadgeText,
+                _localization.FormatLevelTileDescription(
                     seed,
                     completed,
                     current,
-                    locked,
                     bestMoves,
-                    movesBadgeText,
-                    _localization.FormatLevelTileDescription(
-                        seed,
-                        completed,
-                        current,
-                        bestMoves,
-                        locked
-                    )
+                    locked
                 )
             );
         }
+
+        // Single atomic swap avoids 51 incremental ObservableCollection notifications into UICollectionView.
+        Levels = items;
     }
 }

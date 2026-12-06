@@ -110,6 +110,7 @@
       Grid.Row="2"
       ItemsSource="{Binding Levels}"
       SelectionMode="None"
+      ItemSizingStrategy="MeasureFirstItem"
     >
       <CollectionView.ItemsLayout>
         <GridItemsLayout
@@ -120,110 +121,6 @@
           VerticalItemSpacing="8"
         />
       </CollectionView.ItemsLayout>
-      <CollectionView.ItemTemplate>
-        <DataTemplate x:DataType="vm:LevelTileItem">
-          <Border
-            StrokeShape="RoundRectangle 14"
-            StrokeThickness="1"
-            Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
-            Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
-            MinimumHeightRequest="64"
-            VerticalOptions="Fill"
-            Padding="6,8"
-            IsEnabled="{Binding IsUnlocked}"
-            AutomationProperties.IsInAccessibleTree="True"
-            SemanticProperties.Description="{Binding SemanticDescription}"
-          >
-            <Border.GestureRecognizers>
-              <TapGestureRecognizer CommandParameter="{Binding Seed}" Tapped="OnLevelTileTapped" />
-            </Border.GestureRecognizers>
-            <Border.Triggers>
-              <DataTrigger TargetType="Border" Binding="{Binding IsLocked}" Value="True">
-                <Setter Property="Opacity" Value="0.42" />
-              </DataTrigger>
-              <DataTrigger TargetType="Border" Binding="{Binding IsCompleted}" Value="True">
-                <Setter
-                  Property="Stroke"
-                  Value="{AppThemeBinding Light={StaticResource SuccessLight}, Dark={StaticResource SuccessDark}}"
-                />
-                <Setter Property="StrokeThickness" Value="2" />
-              </DataTrigger>
-              <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
-                <Setter
-                  Property="Background"
-                  Value="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
-                />
-                <Setter Property="StrokeThickness" Value="0" />
-              </DataTrigger>
-            </Border.Triggers>
-
-            <VerticalStackLayout
-              Spacing="2"
-              HorizontalOptions="Center"
-              VerticalOptions="Center"
-              InputTransparent="True"
-            >
-              <Label
-                Text="{Binding Seed}"
-                FontSize="16"
-                FontAttributes="Bold"
-                HorizontalTextAlignment="Center"
-                LineBreakMode="TailTruncation"
-                AutomationProperties.IsInAccessibleTree="False"
-              >
-                <Label.Triggers>
-                  <DataTrigger TargetType="Label" Binding="{Binding IsCompleted}" Value="True">
-                    <Setter
-                      Property="TextColor"
-                      Value="{AppThemeBinding Light={StaticResource SuccessLight}, Dark={StaticResource SuccessDark}}"
-                    />
-                  </DataTrigger>
-                  <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
-                    <Setter
-                      Property="TextColor"
-                      Value="{AppThemeBinding Light={StaticResource AccentTextLight}, Dark={StaticResource AccentTextDark}}"
-                    />
-                  </DataTrigger>
-                </Label.Triggers>
-              </Label>
-
-              <Label
-                Text="{Binding MovesBadgeText}"
-                IsVisible="{Binding HasMovesBadge}"
-                FontSize="11"
-                HorizontalTextAlignment="Center"
-                LineBreakMode="TailTruncation"
-                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
-                AutomationProperties.IsInAccessibleTree="False"
-              >
-                <Label.Triggers>
-                  <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
-                    <Setter
-                      Property="TextColor"
-                      Value="{AppThemeBinding Light={StaticResource AccentTextLight}, Dark={StaticResource AccentTextDark}}"
-                    />
-                    <Setter Property="Opacity" Value="0.88" />
-                  </DataTrigger>
-                </Label.Triggers>
-              </Label>
-
-              <!-- Compact padlock icon for locked future levels -->
-              <Path
-                IsVisible="{Binding IsLocked}"
-                Data="M3.5,5.5 V3.8 A2.5,2.5 0 0 1 8.5,3.8 V5.5 M2,5.5 H10 V11 H2 Z"
-                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
-                StrokeThickness="1.3"
-                StrokeLineCap="Round"
-                StrokeLineJoin="Round"
-                WidthRequest="12"
-                HeightRequest="13"
-                HorizontalOptions="Center"
-                AutomationProperties.IsInAccessibleTree="False"
-              />
-            </VerticalStackLayout>
-          </Border>
-        </DataTemplate>
-      </CollectionView.ItemTemplate>
     </CollectionView>
   </Grid>
 </ContentPage>

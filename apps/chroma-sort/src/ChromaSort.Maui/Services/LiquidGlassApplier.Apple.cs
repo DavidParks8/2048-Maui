@@ -17,6 +17,11 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
 
     private sealed class GlassEffectView(UIVisualEffect effect) : UIVisualEffectView(effect)
     {
+        private CoreGraphics.CGRect _lastBounds;
+        private bool _lastUsesNativeGlass;
+        private bool _lastEnableShadow;
+        private bool _hasAppliedGeometry;
+
         public double CornerRadius { get; set; }
         public bool UsesNativeGlass { get; set; }
         public bool EnableShadow { get; set; }
@@ -37,8 +42,24 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
 
             double max = Math.Min(Bounds.Width, Bounds.Height) / 2.0;
             nfloat r = (nfloat)Math.Min(CornerRadius, max);
+
+            if (
+                _hasAppliedGeometry
+                && _lastBounds == Bounds
+                && LastAppliedRadius == r
+                && _lastUsesNativeGlass == UsesNativeGlass
+                && _lastEnableShadow == EnableShadow
+            )
+            {
+                return;
+            }
+
             bool shouldAnimate = animate && LastAppliedRadius > 0 && LastAppliedRadius != r;
+            _hasAppliedGeometry = true;
+            _lastBounds = Bounds;
             LastAppliedRadius = r;
+            _lastUsesNativeGlass = UsesNativeGlass;
+            _lastEnableShadow = EnableShadow;
 
             void Apply()
             {

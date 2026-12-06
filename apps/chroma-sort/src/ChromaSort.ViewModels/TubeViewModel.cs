@@ -25,6 +25,10 @@ public sealed partial class TubeViewModel : ObservableObject
 
     public string SemanticHint { get; private set; } = string.Empty;
 
+    internal string CachedBaseDescription { get; set; } = string.Empty;
+
+    internal bool HasCachedBaseDescription { get; set; }
+
     /// <summary>
     /// Raised once after a complete presentation batch update so UI views repaint
     /// at most once per user interaction instead of once per property.

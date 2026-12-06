@@ -25,7 +25,7 @@ public partial class MainPage
 
         _contentSizeRegistration =
             view.RegisterForTraitChanges<UITraitPreferredContentSizeCategory>(
-                (_, _) => UpdateResponsiveLayout()
+                (_, _) => UpdateResponsiveLayout(force: true)
             );
 
         if (OperatingSystem.IsIOSVersionAtLeast(27, 1))

@@ -8,7 +8,29 @@ namespace ChromaSort.Maui;
 
 public partial class SettingsPage : ContentPage
 {
+    private static readonly string[] PaletteOptions =
+    [
+        AppStrings.PaletteVibrant,
+        AppStrings.PaletteColorblindSafe,
+        AppStrings.PaletteHighContrast,
+    ];
+
+    private static readonly string[] LabelModeOptions =
+    [
+        AppStrings.LabelModeNone,
+        AppStrings.LabelModeNumbers,
+        AppStrings.LabelModeLetters,
+    ];
+
+    private static readonly string[] AppearanceOptions =
+    [
+        AppStrings.AppearanceSystem,
+        AppStrings.AppearanceLight,
+        AppStrings.AppearanceDark,
+    ];
+
     private readonly SettingsViewModel _viewModel;
+    private bool _hasAppeared;
 
     public SettingsPage(SettingsViewModel viewModel)
     {
@@ -16,24 +38,9 @@ public partial class SettingsPage : ContentPage
         _viewModel = viewModel;
 
         // Populate localized picker items before assigning BindingContext so SelectedIndex binds cleanly.
-        PalettePicker.ItemsSource = new[]
-        {
-            AppStrings.PaletteVibrant,
-            AppStrings.PaletteColorblindSafe,
-            AppStrings.PaletteHighContrast,
-        };
-        LabelModePicker.ItemsSource = new[]
-        {
-            AppStrings.LabelModeNone,
-            AppStrings.LabelModeNumbers,
-            AppStrings.LabelModeLetters,
-        };
-        AppearancePicker.ItemsSource = new[]
-        {
-            AppStrings.AppearanceSystem,
-            AppStrings.AppearanceLight,
-            AppStrings.AppearanceDark,
-        };
+        PalettePicker.ItemsSource = PaletteOptions;
+        LabelModePicker.ItemsSource = LabelModeOptions;
+        AppearancePicker.ItemsSource = AppearanceOptions;
 
         BindingContext = viewModel;
         PreviewCanvas.Drawable = new SettingsPreviewDrawable(viewModel);
@@ -51,8 +58,15 @@ public partial class SettingsPage : ContentPage
             Application.Current.RequestedThemeChanged += OnRequestedThemeChanged;
         }
 
-        _viewModel.LoadFromStore();
-        PreviewCanvas.Invalidate();
+        if (_hasAppeared)
+        {
+            _viewModel.LoadFromStore();
+            PreviewCanvas.Invalidate();
+        }
+        else
+        {
+            _hasAppeared = true;
+        }
     }
 
     protected override void OnDisappearing()
