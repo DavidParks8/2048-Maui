@@ -415,13 +415,13 @@ jobs:
           echo "IOS_SIM_RID=iossimulator-x64" >> "$GITHUB_ENV"
         fi
 
-    - name: Restore ChromaSort iOS solution
-      run: dotnet restore apps/chroma-sort/ChromaSort.slnx -p:RuntimeIdentifier=$IOS_SIM_RID
+    - name: Restore ChromaSort iOS project
+      run: dotnet restore apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj -p:Configuration=Release -p:RuntimeIdentifier=$IOS_SIM_RID
       env:
         MAUI_TARGET_PLATFORM: ios
 
     - name: Build ChromaSort iOS simulator
-      run: dotnet build apps/chroma-sort/ChromaSort.slnx --configuration Release --no-restore -p:RuntimeIdentifier=$IOS_SIM_RID -p:CodesignKey=-
+      run: dotnet build apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj --configuration Release --no-restore -f net11.0-ios -p:RuntimeIdentifier=$IOS_SIM_RID -p:CodesignKey=-
       env:
         MAUI_TARGET_PLATFORM: ios
 
@@ -455,13 +455,13 @@ jobs:
         distribution: microsoft
         java-version: '21'
 
-    - name: Restore ChromaSort Android solution
-      run: dotnet restore apps/chroma-sort/ChromaSort.slnx
+    - name: Install Android dependencies
+      run: dotnet build apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:AcceptAndroidSdkLicenses=True
       env:
         MAUI_TARGET_PLATFORM: android
 
-    - name: Install Android dependencies
-      run: dotnet build apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:AcceptAndroidSdkLicenses=True
+    - name: Restore ChromaSort Android solution
+      run: dotnet restore apps/chroma-sort/ChromaSort.slnx -p:Configuration=Release
       env:
         MAUI_TARGET_PLATFORM: android
 
@@ -488,12 +488,12 @@ jobs:
     - name: Install .NET MAUI workload
       run: dotnet workload install maui
 
-    - name: Restore ChromaSort Windows solution
-      run: dotnet restore apps/chroma-sort/ChromaSort.slnx -r win-x64
+    - name: Restore ChromaSort Windows project
+      run: dotnet restore apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj -p:Configuration=Release -r win-x64
       env:
         MAUI_TARGET_PLATFORM: windows
 
-    - name: Build ChromaSort Windows solution
-      run: dotnet build apps/chroma-sort/ChromaSort.slnx --configuration Release --no-restore -r win-x64
+    - name: Build ChromaSort Windows project
+      run: dotnet build apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj --configuration Release --no-restore -f net11.0-windows10.0.19041.0 -r win-x64
       env:
         MAUI_TARGET_PLATFORM: windows
