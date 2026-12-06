@@ -116,6 +116,92 @@
       ],
       "group": "test",
       "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: ChromaSort.Maui (ios)",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "build",
+        "apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj",
+        "-f",
+        "net11.0-ios",
+        "-c",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: ChromaSort.Maui (maccatalyst)",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "build",
+        "apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj",
+        "-f",
+        "net11.0-maccatalyst",
+        "-c",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: ChromaSort.Maui (android)",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "build",
+        "apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj",
+        "-f",
+        "net11.0-android",
+        "-c",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: ChromaSort.Maui (windows)",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "build",
+        "apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj",
+        "-f",
+        "net11.0-windows10.0.19041.0"
+      ],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test: ChromaSort.Core",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "test",
+        "--project",
+        "apps/chroma-sort/test/ChromaSort.Core.Tests/ChromaSort.Core.Tests.csproj",
+        "-f",
+        "net11.0"
+      ],
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test: ChromaSort.ViewModels",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "test",
+        "--project",
+        "apps/chroma-sort/test/ChromaSort.ViewModels.Tests/ChromaSort.ViewModels.Tests.csproj",
+        "-f",
+        "net11.0"
+      ],
+      "group": "test",
+      "problemMatcher": "$msCompile"
     }
   ]
 }

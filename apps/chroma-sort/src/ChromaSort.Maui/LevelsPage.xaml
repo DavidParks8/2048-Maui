@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  xmlns:vm="clr-namespace:ChromaSort.ViewModels;assembly=ChromaSort.ViewModels"
+  xmlns:strings="clr-namespace:ChromaSort.Maui.Resources.Strings"
+  x:Class="ChromaSort.Maui.LevelsPage"
+  x:DataType="vm:LevelsViewModel"
+  Title="{x:Static strings:AppStrings.LevelsPageTitle}"
+  SafeAreaEdges="Container"
+  Background="{AppThemeBinding Light={StaticResource NativeSettingsBackgroundLight}, Dark={StaticResource NativeSettingsBackgroundDark}}"
+>
+  <Shell.BackButtonBehavior>
+    <BackButtonBehavior Command="{Binding GoBackCommand}" />
+  </Shell.BackButtonBehavior>
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" Padding="16">
+    <!-- Jump to Level Card (shown once the player unlocks beyond page 1) -->
+    <VerticalStackLayout Grid.Row="0" Spacing="8" IsVisible="{Binding ShowJumpToLevel}">
+      <Label
+        Text="{x:Static strings:AppStrings.JumpToSeedSection}"
+        FontSize="13"
+        TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+        Margin="8,0,0,0"
+        SemanticProperties.HeadingLevel="Level2"
+      />
+      <Border
+        StrokeThickness="0"
+        StrokeShape="RoundRectangle 26"
+        Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
+        Padding="16"
+      >
+        <VerticalStackLayout Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Entry
+              x:Name="SeedEntry"
+              AutomationId="SeedEntry"
+              Grid.Column="0"
+              Keyboard="Numeric"
+              ReturnType="Go"
+              Text="{Binding SeedInputText, Mode=TwoWay}"
+              Placeholder="{x:Static strings:AppStrings.SeedInputPlaceholder}"
+              SemanticProperties.Description="{x:Static strings:AppStrings.JumpToSeedSection}"
+              Completed="OnSeedEntryCompleted"
+              FontSize="17"
+              MinimumHeightRequest="48"
+            />
+            <Button
+              x:Name="PlaySeedButton"
+              AutomationId="PlaySeedButton"
+              Grid.Column="1"
+              Style="{StaticResource PrimaryButtonStyle}"
+              Text="{x:Static strings:AppStrings.PlaySeedButton}"
+              Command="{Binding JumpToSeedCommand}"
+            />
+          </Grid>
+
+          <Label
+            Text="{Binding SeedValidationError}"
+            IsVisible="{Binding HasValidationError}"
+            FontSize="14"
+            TextColor="{AppThemeBinding Light={StaticResource ErrorTextLight}, Dark={StaticResource ErrorTextDark}}"
+          />
+
+          <Label
+            Text="{x:Static strings:AppStrings.SeedHelpCaption}"
+            FontSize="14"
+            LineHeight="1.35"
+            TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+          />
+        </VerticalStackLayout>
+      </Border>
+    </VerticalStackLayout>
+
+    <!-- Paginated Range Header -->
+    <VerticalStackLayout Grid.Row="1" Spacing="8">
+      <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" AlignItems="Center" Margin="8,0,4,0">
+        <Label
+          Text="{x:Static strings:AppStrings.BrowseLevelsSection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Label
+          Text="{Binding PageRangeTitle}"
+          FontSize="15"
+          FontAttributes="Bold"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+        />
+      </FlexLayout>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding ShowPaginationControls}">
+        <Button
+          Grid.Column="0"
+          Text="{x:Static strings:AppStrings.PreviousPageButton}"
+          Command="{Binding PreviousPageCommand}"
+          IsEnabled="{Binding CanPreviousPage}"
+        />
+        <Button
+          Grid.Column="1"
+          Text="{x:Static strings:AppStrings.NextPageButton}"
+          Command="{Binding NextPageCommand}"
+          IsEnabled="{Binding CanNextPage}"
+        />
+      </Grid>
+    </VerticalStackLayout>
+
+    <!-- Virtualized Level Grid (never inside a StackLayout) -->
+    <CollectionView
+      x:Name="LevelsCollectionView"
+      Grid.Row="2"
+      ItemsSource="{Binding Levels}"
+      SelectionMode="None"
+      ItemSizingStrategy="MeasureFirstItem"
+    >
+      <CollectionView.ItemsLayout>
+        <GridItemsLayout
+          x:Name="LevelsGridLayout"
+          Orientation="Vertical"
+          Span="4"
+          HorizontalItemSpacing="8"
+          VerticalItemSpacing="8"
+        />
+      </CollectionView.ItemsLayout>
+    </CollectionView>
+  </Grid>
+</ContentPage>

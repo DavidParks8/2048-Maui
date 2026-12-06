@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>ChromaSort.ViewModels</RootNamespace>
+    <AssemblyName>ChromaSort.ViewModels</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChromaSort.Core\ChromaSort.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ChromaSort.Maui" />
+    <InternalsVisibleTo Include="ChromaSort.ViewModels.Tests" />
+  </ItemGroup>
+</Project>
