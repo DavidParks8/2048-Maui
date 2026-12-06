@@ -22,6 +22,9 @@ public sealed partial class LevelsViewModel : ObservableObject
     private long _pageStartSeed = LevelGenerator.MinSeed;
 
     [ObservableProperty]
+    private long _pageEndSeed = PageSize;
+
+    [ObservableProperty]
     private string _pageRangeTitle = string.Empty;
 
     [ObservableProperty]
@@ -29,6 +32,9 @@ public sealed partial class LevelsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _canNextPage;
+
+    [ObservableProperty]
+    private bool _showPaginationControls;
 
     [ObservableProperty]
     private string _seedInputText = string.Empty;
@@ -76,7 +82,7 @@ public sealed partial class LevelsViewModel : ObservableObject
         if (
             !long.TryParse(
                 trimmed,
-                NumberStyles.Integer,
+                NumberStyles.Integer | NumberStyles.AllowThousands,
                 CultureInfo.InvariantCulture,
                 out long seed
             )
@@ -137,7 +143,7 @@ public sealed partial class LevelsViewModel : ObservableObject
     private void NextPage()
     {
         long nextStart = PageStartSeed + PageSize;
-        if (nextStart > LevelGenerator.MaxSeed)
+        if (nextStart > LevelGenerator.MaxSeed || nextStart > _progressStore.GetMaxUnlockedLevel())
         {
             return;
         }
@@ -148,14 +154,16 @@ public sealed partial class LevelsViewModel : ObservableObject
 
     private void RebuildPage()
     {
+        long maxUnlocked = _progressStore.GetMaxUnlockedLevel();
         long endSeed = Math.Min(LevelGenerator.MaxSeed, PageStartSeed + PageSize - 1);
+        PageEndSeed = endSeed;
         PageRangeTitle = _localization.FormatLevelRangeTitle(PageStartSeed, endSeed);
         CanPreviousPage = PageStartSeed > LevelGenerator.MinSeed;
-        CanNextPage = endSeed < LevelGenerator.MaxSeed;
+        CanNextPage = endSeed < LevelGenerator.MaxSeed && endSeed < maxUnlocked;
+        ShowPaginationControls = CanPreviousPage || CanNextPage;
 
         Levels.Clear();
         long currentSeed = _gameViewModel.CurrentSeed;
-        long maxUnlocked = _progressStore.GetMaxUnlockedLevel();
         for (long seed = PageStartSeed; seed <= endSeed; seed++)
         {
             bool completed = _progressStore.IsCompleted(seed);

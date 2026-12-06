@@ -4,9 +4,31 @@ namespace ChromaSort.Maui.Services;
 
 public sealed class MauiNavigationService : INavigationService
 {
-    public Task GoToLevelsAsync() => Shell.Current.GoToAsync(nameof(LevelsPage));
+    private int _isNavigating;
 
-    public Task GoToSettingsAsync() => Shell.Current.GoToAsync(nameof(SettingsPage));
+    public Task GoToLevelsAsync() => NavigateExclusiveAsync(nameof(LevelsPage));
 
-    public Task GoBackAsync() => Shell.Current.GoToAsync("..");
+    public Task GoToSettingsAsync() => NavigateExclusiveAsync(nameof(SettingsPage));
+
+    public Task GoBackAsync() => NavigateExclusiveAsync("..");
+
+    private async Task NavigateExclusiveAsync(string route)
+    {
+        if (Interlocked.Exchange(ref _isNavigating, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (Shell.Current is not null)
+            {
+                await Shell.Current.GoToAsync(route);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _isNavigating, 0);
+        }
+    }
 }

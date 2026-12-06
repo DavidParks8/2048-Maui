@@ -357,4 +357,39 @@ public static class ChromaLayoutCalculator
             consolePane
         );
     }
+
+    public static int ComputeLevelsGridSpan(
+        double availableWidth,
+        long maxDisplayedLevel,
+        double fontScale = 1.0
+    )
+    {
+        if (availableWidth <= 0)
+        {
+            return 4;
+        }
+
+        double clampedScale = Math.Clamp(fontScale, 1.0, 2.25);
+        int digits = maxDisplayedLevel switch
+        {
+            >= 100_000_000 => 9,
+            >= 10_000_000 => 8,
+            >= 1_000_000 => 7,
+            >= 100_000 => 6,
+            >= 10_000 => 5,
+            _ => 4,
+        };
+
+        double baseMinTileWidth = digits switch
+        {
+            >= 7 => 112,
+            >= 5 => 92,
+            _ => 76,
+        };
+
+        const double itemSpacing = 8;
+        double minTileWidth = baseMinTileWidth * clampedScale;
+        int span = (int)Math.Floor((availableWidth + itemSpacing) / (minTileWidth + itemSpacing));
+        return Math.Clamp(span, availableWidth < 220 ? 1 : 2, 8);
+    }
 }

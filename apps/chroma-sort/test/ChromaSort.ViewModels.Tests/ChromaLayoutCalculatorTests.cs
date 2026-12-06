@@ -193,4 +193,29 @@ public sealed class ChromaLayoutCalculatorTests
             narrowConsoleFold.BoardArea.Intersect(new LayoutRect(380, 0, 20, 700)).IsEmpty
         );
     }
+
+    [TestMethod]
+    public void ComputeLevelsGridSpan_AdaptsToWidthDigitCountAndDynamicType()
+    {
+        // Standard phone width with <=4 digits keeps 4 crisp columns.
+        Assert.AreEqual(4, ChromaLayoutCalculator.ComputeLevelsGridSpan(370, 50, fontScale: 1.0));
+
+        // 5-6 digits and 7-9 digits widen tiles so 9-digit level numbers never truncate.
+        Assert.AreEqual(
+            3,
+            ChromaLayoutCalculator.ComputeLevelsGridSpan(370, 50_000, fontScale: 1.0)
+        );
+        Assert.AreEqual(
+            3,
+            ChromaLayoutCalculator.ComputeLevelsGridSpan(370, 999_999_999, fontScale: 1.0)
+        );
+
+        // Extreme Accessibility Dynamic Type drops to 2 columns so move badges stay readable.
+        Assert.AreEqual(2, ChromaLayoutCalculator.ComputeLevelsGridSpan(370, 50, fontScale: 2.0));
+
+        // Wide iPad / desktop clamps at 8 columns; non-positive width returns default 4; ultra-narrow returns 1.
+        Assert.AreEqual(8, ChromaLayoutCalculator.ComputeLevelsGridSpan(1400, 50, fontScale: 1.0));
+        Assert.AreEqual(4, ChromaLayoutCalculator.ComputeLevelsGridSpan(0, 50, fontScale: 1.0));
+        Assert.AreEqual(1, ChromaLayoutCalculator.ComputeLevelsGridSpan(180, 50, fontScale: 2.0));
+    }
 }

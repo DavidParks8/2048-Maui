@@ -74,30 +74,29 @@
 
     <!-- Paginated Range Header -->
     <VerticalStackLayout Grid.Row="1" Spacing="8">
-      <Label
-        Text="{x:Static strings:AppStrings.BrowseLevelsSection}"
-        FontSize="13"
-        TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
-        Margin="8,0,0,0"
-        SemanticProperties.HeadingLevel="Level2"
-      />
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+      <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" AlignItems="Center" Margin="8,0,4,0">
+        <Label
+          Text="{x:Static strings:AppStrings.BrowseLevelsSection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Label
+          Text="{Binding PageRangeTitle}"
+          FontSize="15"
+          FontAttributes="Bold"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+        />
+      </FlexLayout>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding ShowPaginationControls}">
         <Button
           Grid.Column="0"
           Text="{x:Static strings:AppStrings.PreviousPageButton}"
           Command="{Binding PreviousPageCommand}"
           IsEnabled="{Binding CanPreviousPage}"
         />
-        <Label
-          Grid.Column="1"
-          Text="{Binding PageRangeTitle}"
-          FontSize="17"
-          FontAttributes="Bold"
-          HorizontalTextAlignment="Center"
-          VerticalTextAlignment="Center"
-        />
         <Button
-          Grid.Column="2"
+          Grid.Column="1"
           Text="{x:Static strings:AppStrings.NextPageButton}"
           Command="{Binding NextPageCommand}"
           IsEnabled="{Binding CanNextPage}"
@@ -128,8 +127,10 @@
             StrokeThickness="1"
             Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
             Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
-            MinimumHeightRequest="62"
+            MinimumHeightRequest="64"
+            VerticalOptions="Fill"
             Padding="6,8"
+            IsEnabled="{Binding IsUnlocked}"
             AutomationProperties.IsInAccessibleTree="True"
             SemanticProperties.Description="{Binding SemanticDescription}"
           >

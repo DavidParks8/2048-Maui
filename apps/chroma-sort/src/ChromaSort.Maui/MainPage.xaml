@@ -34,7 +34,7 @@
         StrokeThickness="{OnPlatform Default=0.5, iOS=0, MacCatalyst=0}"
         Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
         Background="{AppThemeBinding Light={StaticResource ControlSurfaceLight}, Dark={StaticResource ControlSurfaceDark}}"
-        Padding="20,10"
+        Padding="18,10"
         MinimumHeightRequest="48"
         HorizontalOptions="Center"
         VerticalOptions="Center"
@@ -48,14 +48,16 @@
         <Border.GestureRecognizers>
           <TapGestureRecognizer Tapped="OnLevelPillTapped" />
         </Border.GestureRecognizers>
-        <HorizontalStackLayout
-          Spacing="9"
+        <Grid
+          ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+          ColumnSpacing="8"
           HorizontalOptions="Center"
           VerticalOptions="Center"
           InputTransparent="True"
         >
           <!-- Compact 2x2 Levels Grid Icon -->
           <Grid
+            Grid.Column="0"
             RowDefinitions="6,6"
             ColumnDefinitions="6,6"
             RowSpacing="2"
@@ -92,15 +94,18 @@
           </Grid>
 
           <Label
+            Grid.Column="1"
             Text="{Binding LevelTitle}"
             FontSize="17"
             FontAttributes="Bold"
-            LineBreakMode="NoWrap"
+            LineBreakMode="TailTruncation"
+            MaxLines="1"
             VerticalTextAlignment="Center"
             AutomationProperties.IsInAccessibleTree="False"
           />
 
           <Label
+            Grid.Column="2"
             Text="{x:Static strings:AppStrings.CompletedBadgeText}"
             IsVisible="{Binding IsCurrentLevelCompleted}"
             FontSize="15"
@@ -111,6 +116,7 @@
           />
 
           <BoxView
+            Grid.Column="3"
             WidthRequest="1"
             HeightRequest="16"
             VerticalOptions="Center"
@@ -120,15 +126,18 @@
           />
 
           <Label
+            Grid.Column="4"
             Text="{Binding MovesText}"
             FontSize="14"
-            LineBreakMode="NoWrap"
+            LineBreakMode="TailTruncation"
+            MaxLines="1"
             VerticalTextAlignment="Center"
             TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
             AutomationProperties.IsInAccessibleTree="False"
           />
 
           <Path
+            Grid.Column="5"
             Data="M1,1 L6,6 L1,11"
             Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
             StrokeThickness="1.8"
@@ -139,7 +148,7 @@
             VerticalOptions="Center"
             AutomationProperties.IsInAccessibleTree="False"
           />
-        </HorizontalStackLayout>
+        </Grid>
       </Border>
     </Grid>
 
@@ -451,6 +460,7 @@
               Style="{StaticResource PrimaryButtonStyle}"
               Text="{x:Static strings:AppStrings.NextLevelButton}"
               Command="{Binding NextLevelCommand}"
+              IsVisible="{Binding CanAdvanceToNextLevel}"
             />
           </HorizontalStackLayout>
         </VerticalStackLayout>

@@ -189,6 +189,12 @@ public sealed class GameAndSubViewModelTests
         }
 
         Assert.IsTrue(game.IsLevelCleared);
+        Assert.IsFalse(game.CanUndo);
+        Assert.IsTrue(game.CanAdvanceToNextLevel);
+        int winningMoves = game.MoveCount;
+        game.UndoCommand.Execute(null); // Undo must be ignored while level is cleared.
+        Assert.IsTrue(game.IsLevelCleared);
+        Assert.AreEqual(winningMoves, game.MoveCount);
         Assert.IsTrue(game.IsCurrentLevelCompleted);
         StringAssert.Contains(game.LevelHeaderSemanticDescription, "completed");
         StringAssert.Contains(game.LevelHeaderSemanticDescription, "Moves:");
@@ -451,14 +457,22 @@ public sealed class GameAndSubViewModelTests
         using var _ = game;
         LevelsViewModel levelsVm = new(game, progress, new TestLocalizationService(), navigation);
 
-        // Initially only Level 1 is unlocked; Jump-to-Level card stays hidden until >50 unlocked.
+        // Initially only Level 1 is unlocked; Jump-to-Level and Pagination stay hidden until >50 unlocked.
         Assert.AreEqual(1, levelsVm.PageStartSeed);
+        Assert.AreEqual(50, levelsVm.PageEndSeed);
         Assert.IsFalse(levelsVm.ShowJumpToLevel);
+        Assert.IsFalse(levelsVm.ShowPaginationControls);
         Assert.IsFalse(levelsVm.CanPreviousPage);
-        Assert.IsTrue(levelsVm.CanNextPage);
+        Assert.IsFalse(levelsVm.CanNextPage);
         Assert.IsFalse(levelsVm.Levels[0].IsLocked);
+        Assert.IsTrue(levelsVm.Levels[0].IsUnlocked);
         Assert.IsTrue(levelsVm.Levels[1].IsLocked);
+        Assert.IsFalse(levelsVm.Levels[1].IsUnlocked);
         StringAssert.Contains(levelsVm.Levels[1].SemanticDescription, "locked");
+
+        // NextPage does not advance into pages whose levels are all locked.
+        levelsVm.NextPageCommand.Execute(null);
+        Assert.AreEqual(1, levelsVm.PageStartSeed);
 
         // Selecting a locked level is a no-op and does not navigate.
         await levelsVm.SelectLevelCommand.ExecuteAsync(2);
@@ -479,7 +493,7 @@ public sealed class GameAndSubViewModelTests
         Assert.IsTrue(levelsVm.HasValidationError);
         StringAssert.Contains(levelsVm.SeedValidationError, "locked");
 
-        // Complete Levels 1..55 sequentially so Jump-to-Level becomes visible and Level 56 unlocks.
+        // Complete Levels 1..55 sequentially so Jump-to-Level and Pagination become visible and Level 56 unlocks.
         for (long level = 1; level <= 55; level++)
         {
             progress.MarkCompleted(level, 10 + (int)(level % 5));
@@ -487,14 +501,18 @@ public sealed class GameAndSubViewModelTests
 
         levelsVm.RefreshForCurrentSeed();
         Assert.IsTrue(levelsVm.ShowJumpToLevel);
+        Assert.IsTrue(levelsVm.ShowPaginationControls);
+        Assert.IsTrue(levelsVm.CanNextPage);
         Assert.AreEqual(56, progress.GetMaxUnlockedLevel());
 
-        // PreviousPage / NextPage stepping.
+        // PreviousPage / NextPage stepping stops once the last unlocked page is reached.
         levelsVm.PreviousPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
         levelsVm.NextPageCommand.Execute(null);
         Assert.AreEqual(51, levelsVm.PageStartSeed);
+        Assert.AreEqual(100, levelsVm.PageEndSeed);
         Assert.IsTrue(levelsVm.CanPreviousPage);
+        Assert.IsFalse(levelsVm.CanNextPage);
         levelsVm.PreviousPageCommand.Execute(null);
         Assert.AreEqual(1, levelsVm.PageStartSeed);
 
@@ -517,6 +535,35 @@ public sealed class GameAndSubViewModelTests
         await levelsVm.SelectLevelCommand.ExecuteAsync(56);
         Assert.AreEqual(56, game.CurrentSeed);
         await navigation.Received(3).GoBackAsync();
+
+        // Comma-formatted level numbers and MaxSeed NextLevel visibility boundary.
+        InMemoryPreferencesService maxPrefs = new();
+        maxPrefs.SetLong(GameProgressStore.KeyMaxUnlockedLevel, LevelGenerator.MaxSeed);
+        maxPrefs.SetLong(GameProgressStore.KeyLastSeed, LevelGenerator.MaxSeed);
+        GameProgressStore maxProgress = new(maxPrefs);
+        using GameViewModel maxGame = new(
+            new SettingsStore(maxPrefs, Substitute.For<IThemeService>()),
+            maxProgress,
+            Substitute.For<IScreenReaderService>(),
+            Substitute.For<IHapticService>(),
+            Substitute.For<IAccessibilitySettingsService>(),
+            new TestLocalizationService(),
+            navigation
+        );
+        Assert.AreEqual(LevelGenerator.MaxSeed, maxGame.CurrentSeed);
+        Assert.IsFalse(maxGame.CanAdvanceToNextLevel);
+
+        LevelsViewModel maxLevelsVm = new(
+            maxGame,
+            maxProgress,
+            new TestLocalizationService(),
+            navigation
+        );
+        maxLevelsVm.SeedInputText = "1,000";
+        await maxLevelsVm.JumpToSeedCommand.ExecuteAsync(null);
+        Assert.IsFalse(maxLevelsVm.HasValidationError);
+        Assert.AreEqual(1000, maxGame.CurrentSeed);
+        Assert.IsTrue(maxGame.CanAdvanceToNextLevel);
 
         // Completed level tiles expose their best move count badge; unlocked-incomplete tiles do not.
         levelsVm.RefreshForCurrentSeed();

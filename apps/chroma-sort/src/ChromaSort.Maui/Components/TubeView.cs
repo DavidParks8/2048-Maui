@@ -101,7 +101,11 @@ public sealed class TubeView : ContentView
         _lastStrokeColor = null;
         _lastStrokeThickness = -1;
 
-        _frame.AutomationId = $"Tube_{viewModel.DisplayNumber}";
+        if (string.IsNullOrEmpty(_frame.AutomationId))
+        {
+            _frame.AutomationId = $"Tube_{viewModel.DisplayNumber}";
+        }
+
         viewModel.PresentationUpdated += OnPresentationUpdated;
 
         SyncFrameAndSemantics();

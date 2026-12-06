@@ -57,6 +57,9 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     private bool _canRequestHint;
 
     [ObservableProperty]
+    private bool _canAdvanceToNextLevel = true;
+
+    [ObservableProperty]
     private string _statusBannerText = string.Empty;
 
     [ObservableProperty]
@@ -255,7 +258,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Undo()
     {
-        if (!_engine.TryUndo(out MoveRecord undone))
+        if (IsLevelCleared || !_engine.TryUndo(out MoveRecord undone))
         {
             return;
         }
@@ -445,9 +448,10 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         MovesText = _localization.FormatMovesCount(_engine.MoveCount);
         LevelHeaderSemanticDescription =
             $"{_localization.FormatLevelTileDescription(_engine.Seed, IsCurrentLevelCompleted, isCurrent: false)}, {MovesText}";
-        CanUndo = _engine.CanUndo;
+        CanUndo = _engine.CanUndo && !IsLevelCleared;
         CanReset = _engine.MoveCount > 0 || IsLevelCleared;
         CanRequestHint = !IsLevelCleared;
+        CanAdvanceToNextLevel = _engine.Seed < LevelGenerator.MaxSeed;
     }
 
     private void CheckPassiveStuckState()

@@ -409,6 +409,23 @@ internal sealed class LiquidGlassInitializer(LiquidGlassApplier applier) : IMaui
                 }
             }
         );
+        BorderHandler.Mapper.AppendToMapping(
+            nameof(IView.IsEnabled),
+            (handler, view) =>
+            {
+                if (handler.PlatformView is UIView platformView)
+                {
+                    if (view.IsEnabled)
+                    {
+                        platformView.AccessibilityTraits &= ~UIAccessibilityTrait.NotEnabled;
+                    }
+                    else
+                    {
+                        platformView.AccessibilityTraits |= UIAccessibilityTrait.NotEnabled;
+                    }
+                }
+            }
+        );
         ContentViewHandler.Mapper.AppendToMapping(
             LiquidGlass.MappingName,
             (handler, view) => applier.Apply(handler, view)

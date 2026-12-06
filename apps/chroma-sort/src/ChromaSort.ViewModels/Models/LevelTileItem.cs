@@ -10,5 +10,7 @@ public sealed record LevelTileItem(
     string SemanticDescription
 )
 {
+    public bool IsUnlocked => !IsLocked;
+
     public bool HasMovesBadge => !string.IsNullOrEmpty(MovesBadgeText);
 }

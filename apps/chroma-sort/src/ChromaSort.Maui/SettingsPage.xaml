@@ -58,40 +58,43 @@
         >
           <VerticalStackLayout Spacing="0">
             <!-- Color Palette -->
-            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
+            <FlexLayout
+              Wrap="Wrap"
+              JustifyContent="SpaceBetween"
+              AlignItems="Center"
+              Padding="0,12"
+            >
               <Label
-                Grid.Column="0"
                 Text="{x:Static strings:AppStrings.ColorPaletteLabel}"
                 FontSize="17"
                 VerticalTextAlignment="Center"
-                Margin="0,0,6,0"
+                Margin="0,0,12,0"
               />
-              <Picker
-                x:Name="PalettePicker"
-                AutomationId="PalettePicker"
-                Grid.Column="1"
-                SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
-                HorizontalOptions="Fill"
-                HorizontalTextAlignment="End"
-                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
-                FontSize="16"
-                MinimumHeightRequest="44"
-                SemanticProperties.Description="{x:Static strings:AppStrings.ColorPaletteLabel}"
-              />
-              <Path
-                Grid.Column="2"
-                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
-                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
-                StrokeThickness="1.5"
-                StrokeLineCap="Round"
-                StrokeLineJoin="Round"
-                WidthRequest="9"
-                HeightRequest="13"
-                VerticalOptions="Center"
-                InputTransparent="True"
-                AutomationProperties.IsInAccessibleTree="False"
-              />
-            </Grid>
+              <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                <Picker
+                  x:Name="PalettePicker"
+                  AutomationId="PalettePicker"
+                  SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
+                  HorizontalTextAlignment="End"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                  FontSize="16"
+                  MinimumHeightRequest="44"
+                  SemanticProperties.Description="{x:Static strings:AppStrings.ColorPaletteLabel}"
+                />
+                <Path
+                  Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                  Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round"
+                  StrokeLineJoin="Round"
+                  WidthRequest="9"
+                  HeightRequest="13"
+                  VerticalOptions="Center"
+                  InputTransparent="True"
+                  AutomationProperties.IsInAccessibleTree="False"
+                />
+              </HorizontalStackLayout>
+            </FlexLayout>
 
             <BoxView
               HeightRequest="0.5"
@@ -116,7 +119,6 @@
                 IsToggled="{Binding ShowPatterns, Mode=TwoWay}"
                 HorizontalOptions="End"
                 VerticalOptions="Center"
-                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.BarPatternsLabel}"
               />
             </Grid>
@@ -128,40 +130,43 @@
             />
 
             <!-- Bar Labels -->
-            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
+            <FlexLayout
+              Wrap="Wrap"
+              JustifyContent="SpaceBetween"
+              AlignItems="Center"
+              Padding="0,12"
+            >
               <Label
-                Grid.Column="0"
                 Text="{x:Static strings:AppStrings.BarLabelsLabel}"
                 FontSize="17"
                 VerticalTextAlignment="Center"
-                Margin="0,0,6,0"
+                Margin="0,0,12,0"
               />
-              <Picker
-                x:Name="LabelModePicker"
-                AutomationId="LabelModePicker"
-                Grid.Column="1"
-                SelectedIndex="{Binding SelectedLabelModeIndex, Mode=TwoWay}"
-                HorizontalOptions="Fill"
-                HorizontalTextAlignment="End"
-                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
-                FontSize="16"
-                MinimumHeightRequest="44"
-                SemanticProperties.Description="{x:Static strings:AppStrings.BarLabelsLabel}"
-              />
-              <Path
-                Grid.Column="2"
-                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
-                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
-                StrokeThickness="1.5"
-                StrokeLineCap="Round"
-                StrokeLineJoin="Round"
-                WidthRequest="9"
-                HeightRequest="13"
-                VerticalOptions="Center"
-                InputTransparent="True"
-                AutomationProperties.IsInAccessibleTree="False"
-              />
-            </Grid>
+              <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                <Picker
+                  x:Name="LabelModePicker"
+                  AutomationId="LabelModePicker"
+                  SelectedIndex="{Binding SelectedLabelModeIndex, Mode=TwoWay}"
+                  HorizontalTextAlignment="End"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                  FontSize="16"
+                  MinimumHeightRequest="44"
+                  SemanticProperties.Description="{x:Static strings:AppStrings.BarLabelsLabel}"
+                />
+                <Path
+                  Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                  Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round"
+                  StrokeLineJoin="Round"
+                  WidthRequest="9"
+                  HeightRequest="13"
+                  VerticalOptions="Center"
+                  InputTransparent="True"
+                  AutomationProperties.IsInAccessibleTree="False"
+                />
+              </HorizontalStackLayout>
+            </FlexLayout>
 
             <BoxView
               HeightRequest="0.5"
@@ -189,7 +194,6 @@
                 IsToggled="{Binding HighContrastBorders, Mode=TwoWay}"
                 HorizontalOptions="End"
                 VerticalOptions="Center"
-                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.HighContrastBordersLabel}"
               />
             </Grid>
@@ -237,7 +241,6 @@
                 IsToggled="{Binding ReduceMotion, Mode=TwoWay}"
                 HorizontalOptions="End"
                 VerticalOptions="Center"
-                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.ReduceMotionLabel}"
               />
             </Grid>
@@ -265,7 +268,6 @@
                 IsToggled="{Binding HapticsEnabled, Mode=TwoWay}"
                 HorizontalOptions="End"
                 VerticalOptions="Center"
-                Margin="{OnPlatform Default=0, iOS='0,0,-8,0', MacCatalyst='0,0,-8,0'}"
                 SemanticProperties.Description="{x:Static strings:AppStrings.HapticsLabel}"
               />
             </Grid>
@@ -288,40 +290,38 @@
           Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
           Padding="16,4"
         >
-          <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,12" ColumnSpacing="6">
+          <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" AlignItems="Center" Padding="0,12">
             <Label
-              Grid.Column="0"
               Text="{x:Static strings:AppStrings.ThemeLabel}"
               FontSize="17"
               VerticalTextAlignment="Center"
-              Margin="0,0,6,0"
+              Margin="0,0,12,0"
             />
-            <Picker
-              x:Name="AppearancePicker"
-              AutomationId="AppearancePicker"
-              Grid.Column="1"
-              SelectedIndex="{Binding SelectedAppearanceIndex, Mode=TwoWay}"
-              HorizontalOptions="Fill"
-              HorizontalTextAlignment="End"
-              TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
-              FontSize="16"
-              MinimumHeightRequest="44"
-              SemanticProperties.Description="{x:Static strings:AppStrings.ThemeLabel}"
-            />
-            <Path
-              Grid.Column="2"
-              Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
-              Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
-              StrokeThickness="1.5"
-              StrokeLineCap="Round"
-              StrokeLineJoin="Round"
-              WidthRequest="9"
-              HeightRequest="13"
-              VerticalOptions="Center"
-              InputTransparent="True"
-              AutomationProperties.IsInAccessibleTree="False"
-            />
-          </Grid>
+            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+              <Picker
+                x:Name="AppearancePicker"
+                AutomationId="AppearancePicker"
+                SelectedIndex="{Binding SelectedAppearanceIndex, Mode=TwoWay}"
+                HorizontalTextAlignment="End"
+                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                FontSize="16"
+                MinimumHeightRequest="44"
+                SemanticProperties.Description="{x:Static strings:AppStrings.ThemeLabel}"
+              />
+              <Path
+                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                StrokeThickness="1.5"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="9"
+                HeightRequest="13"
+                VerticalOptions="Center"
+                InputTransparent="True"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+            </HorizontalStackLayout>
+          </FlexLayout>
         </Border>
       </VerticalStackLayout>
     </VerticalStackLayout>

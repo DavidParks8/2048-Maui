@@ -451,6 +451,7 @@ public partial class MainPage : ContentPage
         }
 
         _isVictoryModalShown = true;
+        SetBackgroundAccessibilityHidden(hidden: true);
         VictoryModalHost.AbortAnimation(VictoryModalAnimName);
         VictoryModalHost.IsVisible = true;
 
@@ -480,11 +481,20 @@ public partial class MainPage : ContentPage
     private void HideVictoryModalImmediate()
     {
         _isVictoryModalShown = false;
+        SetBackgroundAccessibilityHidden(hidden: false);
         VictoryModalHost.AbortAnimation(VictoryModalAnimName);
         VictoryModalHost.IsVisible = false;
         VictoryModalHost.Opacity = 0;
         VictoryModalCard.Opacity = 0;
         VictoryModalCard.Scale = 1;
+    }
+
+    private void SetBackgroundAccessibilityHidden(bool hidden)
+    {
+        AutomationProperties.SetExcludedWithChildren(HeaderHost, hidden);
+        AutomationProperties.SetExcludedWithChildren(StatusHost, hidden);
+        AutomationProperties.SetExcludedWithChildren(BoardContainer, hidden);
+        AutomationProperties.SetExcludedWithChildren(ActionsHost, hidden);
     }
 
     private bool IsDarkTheme()
