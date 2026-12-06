@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<ResourceDictionary
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+>
+  <Color x:Key="White">#FFFFFF</Color>
+  <Color x:Key="Black">#000000</Color>
+
+  <!-- Apple HIG Canvas & Ambient Surfaces -->
+  <Color x:Key="GameSurfaceLight">#F2F2F7</Color>
+  <Color x:Key="GameSurfaceLightBottom">#E7ECF5</Color>
+  <Color x:Key="GameSurfaceDark">#070B14</Color>
+  <Color x:Key="GameSurfaceDarkBottom">#11192C</Color>
+
+  <!-- Cross-platform Glass Fallbacks (non-Apple; Apple uses native UIGlassEffect) -->
+  <Color x:Key="ControlSurfaceLight">#E6FFFFFF</Color>
+  <Color x:Key="ControlSurfaceDark">#CC1C2438</Color>
+  <Color x:Key="ControlBorderLight">#D1D1D6</Color>
+  <Color x:Key="ControlBorderDark">#38383A</Color>
+
+  <!-- Apple HIG System Colors -->
+  <Color x:Key="AccentLight">#007AFF</Color>
+  <Color x:Key="AccentDark">#0A84FF</Color>
+  <Color x:Key="AccentTextLight">#FFFFFF</Color>
+  <Color x:Key="AccentTextDark">#FFFFFF</Color>
+
+  <Color x:Key="SuccessLight">#34C759</Color>
+  <Color x:Key="SuccessDark">#30D158</Color>
+
+  <Color x:Key="WarningBgLight">#FFF4DB</Color>
+  <Color x:Key="WarningBgDark">#382A0A</Color>
+  <Color x:Key="WarningTintLight">#30FF9500</Color>
+  <Color x:Key="WarningTintDark">#38FF9F0A</Color>
+  <Color x:Key="WarningTextLight">#9A5200</Color>
+  <Color x:Key="WarningTextDark">#FFD466</Color>
+
+  <Color x:Key="InfoBgLight">#E5F1FF</Color>
+  <Color x:Key="InfoBgDark">#102A4C</Color>
+  <Color x:Key="InfoTintLight">#28007AFF</Color>
+  <Color x:Key="InfoTintDark">#330A84FF</Color>
+  <Color x:Key="InfoTextLight">#0055B8</Color>
+  <Color x:Key="InfoTextDark">#8CC4FF</Color>
+
+  <Color x:Key="ModalOverlay">#66000000</Color>
+  <Color x:Key="ModalCardLight">#F5FFFFFF</Color>
+  <Color x:Key="ModalCardDark">#EB1C1C1E</Color>
+
+  <!-- Native iOS Inset Grouped Settings/List Hierarchy -->
+  <Color x:Key="NativeSettingsBackgroundLight">#F2F2F7</Color>
+  <Color x:Key="NativeSettingsBackgroundDark">#000000</Color>
+  <Color x:Key="NativeSettingsCellBackgroundLight">#FFFFFF</Color>
+  <Color x:Key="NativeSettingsCellBackgroundDark">#1C1C1E</Color>
+  <Color x:Key="NativeSeparatorLight">#C6C6C8</Color>
+  <Color x:Key="NativeSeparatorDark">#38383A</Color>
+
+  <Color x:Key="NativeTextPrimaryLight">#000000</Color>
+  <Color x:Key="NativeTextPrimaryDark">#FFFFFF</Color>
+  <Color x:Key="NativeTextSecondaryLight">#636366</Color>
+  <Color x:Key="NativeTextSecondaryDark">#AEAEB2</Color>
+  <Color x:Key="NativeTextTertiaryLight">#8E8E93</Color>
+  <Color x:Key="NativeTextTertiaryDark">#8E8E93</Color>
+
+  <Color x:Key="DisabledBgLight">#E5E5EA</Color>
+  <Color x:Key="DisabledBgDark">#2C2C2E</Color>
+  <Color x:Key="DisabledTextLight">#AEAEB2</Color>
+  <Color x:Key="DisabledTextDark">#636366</Color>
+
+  <Color x:Key="ErrorTextLight">#FF3B30</Color>
+  <Color x:Key="ErrorTextDark">#FF453A</Color>
+
+  <x:Double x:Key="NativeCardCornerRadius">26</x:Double>
+
+  <!-- Subtle ambient canvas gradients so floating Liquid Glass controls have optical depth -->
+  <LinearGradientBrush x:Key="GameCanvasLight" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#F6F7FB" Offset="0.0" />
+    <GradientStop Color="#E8EEF8" Offset="1.0" />
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="GameCanvasDark" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#060A14" Offset="0.0" />
+    <GradientStop Color="#121B31" Offset="1.0" />
+  </LinearGradientBrush>
+</ResourceDictionary>

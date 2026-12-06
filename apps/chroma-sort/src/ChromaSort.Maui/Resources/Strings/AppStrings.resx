@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="AppTitle" xml:space="preserve"><value>ChromaSort</value></data>
+  <data name="LevelsButton" xml:space="preserve"><value>Levels</value></data>
+  <data name="LevelsButtonHint" xml:space="preserve"><value>Choose a level or enter a numeric seed</value></data>
+  <data name="SettingsButton" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsButtonHint" xml:space="preserve"><value>Adjust accessibility, palettes, and feedback</value></data>
+  <data name="UndoButton" xml:space="preserve"><value>Undo</value></data>
+  <data name="UndoButtonHint" xml:space="preserve"><value>Undo the last bar move</value></data>
+  <data name="HintButton" xml:space="preserve"><value>Hint</value></data>
+  <data name="HintButtonHint" xml:space="preserve"><value>Suggest a valid move toward solving this level</value></data>
+  <data name="ResetButton" xml:space="preserve"><value>Reset</value></data>
+  <data name="ResetButtonHint" xml:space="preserve"><value>Restart the current level from the beginning</value></data>
+
+  <data name="LevelTitleFormat" xml:space="preserve"><value>Level {0}</value></data>
+  <data name="MovesCountFormat" xml:space="preserve"><value>{0} moves</value></data>
+  <data name="MovesCountSingular" xml:space="preserve"><value>1 move</value></data>
+  <data name="CompletedBadgeText" xml:space="preserve"><value>✓</value></data>
+
+  <data name="LevelClearedTitle" xml:space="preserve"><value>Level Cleared</value></data>
+  <data name="LevelClearedSummaryFormat" xml:space="preserve"><value>Level {0} solved in {1} moves</value></data>
+  <data name="LevelClearedSummarySingularFormat" xml:space="preserve"><value>Level {0} solved in 1 move</value></data>
+  <data name="NextLevelButton" xml:space="preserve"><value>Next Level</value></data>
+  <data name="ReplayButton" xml:space="preserve"><value>Replay</value></data>
+
+  <data name="LevelsPageTitle" xml:space="preserve"><value>Levels &amp; Seeds</value></data>
+  <data name="JumpToSeedSection" xml:space="preserve"><value>JUMP TO NUMERIC SEED</value></data>
+  <data name="SeedInputPlaceholder" xml:space="preserve"><value>Enter seed (1 - 999,999,999)</value></data>
+  <data name="PlaySeedButton" xml:space="preserve"><value>Play</value></data>
+  <data name="SeedHelpCaption" xml:space="preserve"><value>Every level number is its exact deterministic seed. Share any number to play the same puzzle.</value></data>
+  <data name="BrowseLevelsSection" xml:space="preserve"><value>BROWSE LEVELS</value></data>
+  <data name="LevelRangeFormat" xml:space="preserve"><value>Levels {0} – {1}</value></data>
+  <data name="PreviousPageButton" xml:space="preserve"><value>Previous</value></data>
+  <data name="NextPageButton" xml:space="preserve"><value>Next</value></data>
+  <data name="InvalidSeedFormat" xml:space="preserve"><value>Enter a whole number between {0} and {1}.</value></data>
+  <data name="LevelTileDescriptionFormat" xml:space="preserve"><value>Level {0}</value></data>
+  <data name="LevelTileCompletedSuffix" xml:space="preserve"><value>, completed</value></data>
+  <data name="LevelTileCurrentSuffix" xml:space="preserve"><value>, current level</value></data>
+
+  <data name="SettingsPageTitle" xml:space="preserve"><value>Settings</value></data>
+  <data name="PreviewSection" xml:space="preserve"><value>LIVE BAR PREVIEW</value></data>
+  <data name="PreviewAccessibilityDescription" xml:space="preserve"><value>Preview of bar colors, patterns, labels, and contrast borders</value></data>
+  <data name="VisualAccessibilitySection" xml:space="preserve"><value>COLOR &amp; VISUAL CUES</value></data>
+  <data name="ColorPaletteLabel" xml:space="preserve"><value>Color Palette</value></data>
+  <data name="PaletteVibrant" xml:space="preserve"><value>Vibrant</value></data>
+  <data name="PaletteColorblindSafe" xml:space="preserve"><value>Colorblind Safe</value></data>
+  <data name="PaletteHighContrast" xml:space="preserve"><value>High Contrast</value></data>
+  <data name="BarPatternsLabel" xml:space="preserve"><value>Bar Patterns</value></data>
+  <data name="BarPatternsDescription" xml:space="preserve"><value>Add a unique geometric texture to each color</value></data>
+  <data name="BarLabelsLabel" xml:space="preserve"><value>Bar Labels</value></data>
+  <data name="LabelModeNone" xml:space="preserve"><value>None</value></data>
+  <data name="LabelModeNumbers" xml:space="preserve"><value>Numbers (1–12)</value></data>
+  <data name="LabelModeLetters" xml:space="preserve"><value>Letters (A–L)</value></data>
+  <data name="HighContrastBordersLabel" xml:space="preserve"><value>High Contrast Borders</value></data>
+  <data name="HighContrastBordersDescription" xml:space="preserve"><value>Stronger outlines around every bar and tube</value></data>
+
+  <data name="SensorySection" xml:space="preserve"><value>MOTION &amp; FEEDBACK</value></data>
+  <data name="ReduceMotionLabel" xml:space="preserve"><value>Reduce Motion</value></data>
+  <data name="ReduceMotionDescription" xml:space="preserve"><value>Replace flying bar and celebration animations with instant updates</value></data>
+  <data name="OsReduceMotionActiveNotice" xml:space="preserve"><value>System Reduce Motion is currently enabled and respected automatically.</value></data>
+  <data name="HapticsLabel" xml:space="preserve"><value>Haptic Feedback</value></data>
+  <data name="HapticsDescription" xml:space="preserve"><value>Subtle tactile taps for moves and completed tubes</value></data>
+
+  <data name="AppearanceSection" xml:space="preserve"><value>APPEARANCE</value></data>
+  <data name="ThemeLabel" xml:space="preserve"><value>Theme</value></data>
+  <data name="AppearanceSystem" xml:space="preserve"><value>System</value></data>
+  <data name="AppearanceLight" xml:space="preserve"><value>Light</value></data>
+  <data name="AppearanceDark" xml:space="preserve"><value>Dark</value></data>
+
+  <data name="Color0" xml:space="preserve"><value>Red</value></data>
+  <data name="Color1" xml:space="preserve"><value>Blue</value></data>
+  <data name="Color2" xml:space="preserve"><value>Amber</value></data>
+  <data name="Color3" xml:space="preserve"><value>Green</value></data>
+  <data name="Color4" xml:space="preserve"><value>Purple</value></data>
+  <data name="Color5" xml:space="preserve"><value>Teal</value></data>
+  <data name="Color6" xml:space="preserve"><value>Orange</value></data>
+  <data name="Color7" xml:space="preserve"><value>Pink</value></data>
+  <data name="Color8" xml:space="preserve"><value>Slate</value></data>
+  <data name="Color9" xml:space="preserve"><value>Lime</value></data>
+  <data name="Color10" xml:space="preserve"><value>Indigo</value></data>
+  <data name="Color11" xml:space="preserve"><value>Coral</value></data>
+
+  <data name="TubeEmptyFormat" xml:space="preserve"><value>Tube {0}. Empty.</value></data>
+  <data name="TubeCompleteFormat" xml:space="preserve"><value>Tube {0}. Complete, four {1}.</value></data>
+  <data name="TubeContentsFormat" xml:space="preserve"><value>Tube {0}. {1} of {2} bars, top to bottom: {3}.</value></data>
+  <data name="TubeSelectedPrefixFormat" xml:space="preserve"><value>Selected. {0}</value></data>
+  <data name="TubeHintSourcePrefixFormat" xml:space="preserve"><value>Suggested source. {0}</value></data>
+  <data name="TubeHintDestPrefixFormat" xml:space="preserve"><value>Suggested destination. {0}</value></data>
+  <data name="TubeSelectedHint" xml:space="preserve"><value>Double tap to deselect.</value></data>
+  <data name="TubeValidTargetHintFormat" xml:space="preserve"><value>Valid move for {0}. Double tap to move here.</value></data>
+  <data name="TubeInvalidTargetHintFormat" xml:space="preserve"><value>Cannot place {0} here.</value></data>
+  <data name="TubeDefaultHint" xml:space="preserve"><value>Double tap to select.</value></data>
+
+  <data name="AnnounceSelectedFormat" xml:space="preserve"><value>Selected Tube {0}, {1}.</value></data>
+  <data name="AnnounceSelectedRunFormat" xml:space="preserve"><value>Selected Tube {0}, {1} {2} bars on top.</value></data>
+  <data name="AnnounceDeselectedFormat" xml:space="preserve"><value>Deselected Tube {0}.</value></data>
+  <data name="AnnounceMoveSingleFormat" xml:space="preserve"><value>Moved {0} from Tube {1} to Tube {2}.</value></data>
+  <data name="AnnounceMoveMultipleFormat" xml:space="preserve"><value>Moved {0} {1} bars from Tube {2} to Tube {3}.</value></data>
+  <data name="AnnounceTubeCompletedFormat" xml:space="preserve"><value>Tube {0} complete with {1}.</value></data>
+  <data name="AnnounceInvalidFullFormat" xml:space="preserve"><value>Cannot move there. Tube {0} is full.</value></data>
+  <data name="AnnounceInvalidMismatchFormat" xml:space="preserve"><value>Cannot move there. Tube {0} has {1} on top.</value></data>
+  <data name="AnnounceInvalidEmptySourceFormat" xml:space="preserve"><value>Tube {0} is empty. Select a tube with bars.</value></data>
+  <data name="AnnounceUndoSingleFormat" xml:space="preserve"><value>Undid move. Returned {0} to Tube {1}.</value></data>
+  <data name="AnnounceUndoMultipleFormat" xml:space="preserve"><value>Undid move. Returned {0} {1} bars to Tube {2}.</value></data>
+  <data name="AnnounceResetFormat" xml:space="preserve"><value>Level {0} reset.</value></data>
+  <data name="HintBannerFormat" xml:space="preserve"><value>Hint: Move {0} from Tube {1} to Tube {2}</value></data>
+  <data name="AnnounceHintFormat" xml:space="preserve"><value>Hint: Move {0} from Tube {1} to Tube {2}.</value></data>
+  <data name="HintUnavailableBanner" xml:space="preserve"><value>Try undoing a move or resetting to explore a new path.</value></data>
+  <data name="StuckBanner" xml:space="preserve"><value>No moves remaining. Use Undo or Reset.</value></data>
+  <data name="AnnounceStuck" xml:space="preserve"><value>No moves remaining. Use Undo or Reset.</value></data>
+  <data name="AnnounceLevelClearedFormat" xml:space="preserve"><value>Level {0} cleared in {1} moves!</value></data>
+  <data name="AnnounceLevelClearedSingularFormat" xml:space="preserve"><value>Level {0} cleared in 1 move!</value></data>
+</root>

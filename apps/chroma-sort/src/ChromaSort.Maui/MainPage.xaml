@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  xmlns:vm="clr-namespace:ChromaSort.ViewModels;assembly=ChromaSort.ViewModels"
+  xmlns:components="clr-namespace:ChromaSort.Maui.Components"
+  xmlns:strings="clr-namespace:ChromaSort.Maui.Resources.Strings"
+  x:Class="ChromaSort.Maui.MainPage"
+  x:DataType="vm:GameViewModel"
+  Title="{x:Static strings:AppStrings.AppTitle}"
+  SafeAreaEdges="Container"
+  Background="{AppThemeBinding Light={StaticResource GameCanvasLight}, Dark={StaticResource GameCanvasDark}}"
+>
+  <ContentPage.ToolbarItems>
+    <ToolbarItem
+      x:Name="ToolbarSettingsItem"
+      AutomationId="SettingsButton"
+      Text="{x:Static strings:AppStrings.SettingsButton}"
+      Command="{Binding OpenSettingsCommand}"
+      Order="Primary"
+      Priority="0"
+    />
+  </ContentPage.ToolbarItems>
+
+  <components:AdaptiveGameLayout x:Name="RootLayout">
+    <!-- Floating Liquid Glass Level + Moves Capsule (opens Levels & Seeds on tap) -->
+    <Grid x:Name="HeaderHost">
+      <Border
+        x:Name="HeaderContainer"
+        AutomationId="LevelsButton"
+        StrokeShape="RoundRectangle 26"
+        StrokeThickness="0.5"
+        Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
+        Background="{AppThemeBinding Light={StaticResource ControlSurfaceLight}, Dark={StaticResource ControlSurfaceDark}}"
+        Padding="18,10"
+        MinimumHeightRequest="48"
+        HorizontalOptions="Center"
+        VerticalOptions="Center"
+        components:LiquidGlass.EffectType="Regular"
+        components:LiquidGlass.CornerRadius="26"
+        components:LiquidGlass.IsInteractive="True"
+        AutomationProperties.IsInAccessibleTree="True"
+        SemanticProperties.Description="{Binding LevelTitle}"
+        SemanticProperties.Hint="{x:Static strings:AppStrings.LevelsButtonHint}"
+      >
+        <Border.GestureRecognizers>
+          <TapGestureRecognizer Tapped="OnLevelPillTapped" />
+        </Border.GestureRecognizers>
+        <HorizontalStackLayout
+          Spacing="9"
+          HorizontalOptions="Center"
+          VerticalOptions="Center"
+          InputTransparent="True"
+        >
+          <!-- Compact 2x2 Levels Grid Icon -->
+          <Path
+            Data="M1,1 H6.5 V6.5 H1 Z M9.5,1 H15 V6.5 H9.5 Z M1,9.5 H6.5 V15 H1 Z M9.5,9.5 H15 V15 H9.5 Z"
+            Stroke="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+            StrokeThickness="1.6"
+            StrokeLineJoin="Round"
+            WidthRequest="16"
+            HeightRequest="16"
+            VerticalOptions="Center"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+
+          <Label
+            Text="{Binding LevelTitle}"
+            FontSize="17"
+            FontAttributes="Bold"
+            LineBreakMode="NoWrap"
+            VerticalTextAlignment="Center"
+            SemanticProperties.HeadingLevel="Level1"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+
+          <Label
+            Text="{x:Static strings:AppStrings.CompletedBadgeText}"
+            IsVisible="{Binding IsCurrentLevelCompleted}"
+            FontSize="15"
+            FontAttributes="Bold"
+            TextColor="{AppThemeBinding Light={StaticResource SuccessLight}, Dark={StaticResource SuccessDark}}"
+            VerticalTextAlignment="Center"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+
+          <BoxView
+            WidthRequest="1"
+            HeightRequest="16"
+            VerticalOptions="Center"
+            Opacity="0.35"
+            Background="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+
+          <Label
+            Text="{Binding MovesText}"
+            FontSize="14"
+            LineBreakMode="NoWrap"
+            VerticalTextAlignment="Center"
+            TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+
+          <Path
+            Data="M1,1 L6,6 L1,11"
+            Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+            StrokeThickness="1.8"
+            StrokeLineCap="Round"
+            StrokeLineJoin="Round"
+            WidthRequest="8"
+            HeightRequest="12"
+            VerticalOptions="Center"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+        </HorizontalStackLayout>
+      </Border>
+    </Grid>
+
+    <!-- Floating Liquid Glass Status Banner (Hint or Stuck only when active) -->
+    <Grid x:Name="StatusHost" IsVisible="{Binding HasStatusBanner}">
+      <Border
+        x:Name="StatusBanner"
+        AutomationId="StatusBanner"
+        StrokeShape="RoundRectangle 22"
+        StrokeThickness="0.5"
+        Padding="16,9"
+        HorizontalOptions="Center"
+        VerticalOptions="Center"
+        Background="{AppThemeBinding Light={StaticResource InfoBgLight}, Dark={StaticResource InfoBgDark}}"
+        Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
+        components:LiquidGlass.EffectType="Regular"
+        components:LiquidGlass.CornerRadius="22"
+        components:LiquidGlass.TintColor="{AppThemeBinding Light={StaticResource InfoTintLight}, Dark={StaticResource InfoTintDark}}"
+      >
+        <Border.Triggers>
+          <DataTrigger TargetType="Border" Binding="{Binding IsStuck}" Value="True">
+            <Setter
+              Property="Background"
+              Value="{AppThemeBinding Light={StaticResource WarningBgLight}, Dark={StaticResource WarningBgDark}}"
+            />
+            <Setter
+              Property="components:LiquidGlass.TintColor"
+              Value="{AppThemeBinding Light={StaticResource WarningTintLight}, Dark={StaticResource WarningTintDark}}"
+            />
+          </DataTrigger>
+        </Border.Triggers>
+        <Label
+          x:Name="StatusBannerLabel"
+          Text="{Binding StatusBannerText}"
+          FontSize="14"
+          FontAttributes="Bold"
+          HorizontalTextAlignment="Center"
+          VerticalTextAlignment="Center"
+          TextColor="{AppThemeBinding Light={StaticResource InfoTextLight}, Dark={StaticResource InfoTextDark}}"
+        >
+          <Label.Triggers>
+            <DataTrigger TargetType="Label" Binding="{Binding IsStuck}" Value="True">
+              <Setter
+                Property="TextColor"
+                Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}"
+              />
+            </DataTrigger>
+          </Label.Triggers>
+        </Label>
+      </Border>
+    </Grid>
+
+    <!-- Board Content Layer (tubes & bars stay crisp; overlay animates bar flights & win bursts) -->
+    <Grid x:Name="BoardContainer">
+      <AbsoluteLayout x:Name="TubesLayer" />
+      <GraphicsView
+        x:Name="BoardAnimationOverlay"
+        InputTransparent="True"
+        AutomationProperties.IsInAccessibleTree="False"
+        ZIndex="50"
+      />
+    </Grid>
+
+    <!-- Floating Liquid Glass Bottom Action Dock (Undo, Hint, Reset — no arrow clutter) -->
+    <Grid x:Name="ActionsHost">
+      <Border
+        x:Name="ActionsContainer"
+        StrokeShape="RoundRectangle 30"
+        StrokeThickness="0.5"
+        Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
+        Background="{AppThemeBinding Light={StaticResource ControlSurfaceLight}, Dark={StaticResource ControlSurfaceDark}}"
+        Padding="10,4"
+        MinimumHeightRequest="60"
+        HorizontalOptions="Center"
+        VerticalOptions="Center"
+        components:LiquidGlass.EffectType="Regular"
+        components:LiquidGlass.CornerRadius="30"
+        components:LiquidGlass.IsInteractive="True"
+      >
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4" VerticalOptions="Center">
+          <!-- Undo -->
+          <Border
+            x:Name="UndoButton"
+            AutomationId="UndoButton"
+            Grid.Column="0"
+            StrokeThickness="0"
+            Background="Transparent"
+            Padding="16,6"
+            MinimumWidthRequest="80"
+            MinimumHeightRequest="52"
+            IsEnabled="{Binding CanUndo}"
+            AutomationProperties.IsInAccessibleTree="True"
+            SemanticProperties.Description="{x:Static strings:AppStrings.UndoButton}"
+            SemanticProperties.Hint="{x:Static strings:AppStrings.UndoButtonHint}"
+          >
+            <Border.Triggers>
+              <DataTrigger TargetType="Border" Binding="{Binding CanUndo}" Value="False">
+                <Setter Property="Opacity" Value="0.42" />
+              </DataTrigger>
+            </Border.Triggers>
+            <Border.GestureRecognizers>
+              <TapGestureRecognizer Tapped="OnUndoTapped" />
+            </Border.GestureRecognizers>
+            <VerticalStackLayout
+              Spacing="3"
+              HorizontalOptions="Center"
+              VerticalOptions="Center"
+              InputTransparent="True"
+            >
+              <Path
+                Data="M7,4 L2,8.5 L7,13 M2.5,8.5 H13.5 C16.5,8.5 18.5,10.5 18.5,13.2 C18.5,15.8 16.5,17.5 13.5,17.5 H9.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextPrimaryLight}, Dark={StaticResource NativeTextPrimaryDark}}"
+                StrokeThickness="1.9"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="20"
+                HeightRequest="20"
+                HorizontalOptions="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+              <Label
+                Text="{x:Static strings:AppStrings.UndoButton}"
+                FontSize="11"
+                FontAttributes="Bold"
+                HorizontalTextAlignment="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+            </VerticalStackLayout>
+          </Border>
+
+          <!-- Hint -->
+          <Border
+            x:Name="HintButton"
+            AutomationId="HintButton"
+            Grid.Column="1"
+            StrokeThickness="0"
+            Background="Transparent"
+            Padding="16,6"
+            MinimumWidthRequest="80"
+            MinimumHeightRequest="52"
+            IsEnabled="{Binding CanRequestHint}"
+            AutomationProperties.IsInAccessibleTree="True"
+            SemanticProperties.Description="{x:Static strings:AppStrings.HintButton}"
+            SemanticProperties.Hint="{x:Static strings:AppStrings.HintButtonHint}"
+          >
+            <Border.Triggers>
+              <DataTrigger TargetType="Border" Binding="{Binding CanRequestHint}" Value="False">
+                <Setter Property="Opacity" Value="0.42" />
+              </DataTrigger>
+            </Border.Triggers>
+            <Border.GestureRecognizers>
+              <TapGestureRecognizer Tapped="OnHintTapped" />
+            </Border.GestureRecognizers>
+            <VerticalStackLayout
+              Spacing="3"
+              HorizontalOptions="Center"
+              VerticalOptions="Center"
+              InputTransparent="True"
+            >
+              <Path
+                Data="M10,2 C6.7,2 4.2,4.5 4.2,7.6 C4.2,9.7 5.4,11.4 7,12.5 L7.2,14.5 H12.8 L13,12.5 C14.6,11.4 15.8,9.7 15.8,7.6 C15.8,4.5 13.3,2 10,2 Z M7.8,17.5 H12.2"
+                Stroke="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+                StrokeThickness="1.9"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="20"
+                HeightRequest="20"
+                HorizontalOptions="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+              <Label
+                Text="{x:Static strings:AppStrings.HintButton}"
+                FontSize="11"
+                FontAttributes="Bold"
+                TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+                HorizontalTextAlignment="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+            </VerticalStackLayout>
+          </Border>
+
+          <!-- Reset -->
+          <Border
+            x:Name="ResetButton"
+            AutomationId="ResetButton"
+            Grid.Column="2"
+            StrokeThickness="0"
+            Background="Transparent"
+            Padding="16,6"
+            MinimumWidthRequest="80"
+            MinimumHeightRequest="52"
+            IsEnabled="{Binding CanReset}"
+            AutomationProperties.IsInAccessibleTree="True"
+            SemanticProperties.Description="{x:Static strings:AppStrings.ResetButton}"
+            SemanticProperties.Hint="{x:Static strings:AppStrings.ResetButtonHint}"
+          >
+            <Border.Triggers>
+              <DataTrigger TargetType="Border" Binding="{Binding CanReset}" Value="False">
+                <Setter Property="Opacity" Value="0.42" />
+              </DataTrigger>
+            </Border.Triggers>
+            <Border.GestureRecognizers>
+              <TapGestureRecognizer Tapped="OnResetTapped" />
+            </Border.GestureRecognizers>
+            <VerticalStackLayout
+              Spacing="3"
+              HorizontalOptions="Center"
+              VerticalOptions="Center"
+              InputTransparent="True"
+            >
+              <Path
+                Data="M3.5,8.5 A7,7 0 1 1 5.2,14.5 M3.5,3.5 V8.5 H8.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextPrimaryLight}, Dark={StaticResource NativeTextPrimaryDark}}"
+                StrokeThickness="1.9"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="20"
+                HeightRequest="20"
+                HorizontalOptions="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+              <Label
+                Text="{x:Static strings:AppStrings.ResetButton}"
+                FontSize="11"
+                FontAttributes="Bold"
+                HorizontalTextAlignment="Center"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+            </VerticalStackLayout>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- Floating Liquid Glass Level Cleared Modal (anchored to BoardPane on iPhone Duo fold) -->
+    <Grid
+      x:Name="VictoryModalHost"
+      IsVisible="False"
+      Background="{StaticResource ModalOverlay}"
+      ZIndex="200"
+      Padding="24"
+    >
+      <Border
+        x:Name="VictoryModalCard"
+        StrokeShape="RoundRectangle 32"
+        StrokeThickness="0.5"
+        Stroke="{AppThemeBinding Light={StaticResource ControlBorderLight}, Dark={StaticResource ControlBorderDark}}"
+        Background="{AppThemeBinding Light={StaticResource ModalCardLight}, Dark={StaticResource ModalCardDark}}"
+        Padding="28,26"
+        HorizontalOptions="Center"
+        VerticalOptions="Center"
+        MaximumWidthRequest="360"
+        components:LiquidGlass.EffectType="Regular"
+        components:LiquidGlass.CornerRadius="32"
+        components:LiquidGlass.EnableShadowEffect="True"
+      >
+        <VerticalStackLayout Spacing="14" HorizontalOptions="Center">
+          <!-- Celebratory Checkmark Emblem -->
+          <Border
+            WidthRequest="56"
+            HeightRequest="56"
+            StrokeThickness="0"
+            StrokeShape="RoundRectangle 28"
+            HorizontalOptions="Center"
+            Background="{AppThemeBinding Light={StaticResource SuccessLight}, Dark={StaticResource SuccessDark}}"
+            AutomationProperties.IsInAccessibleTree="False"
+          >
+            <Path
+              Data="M6,14.5 L11.5,20 L22,8"
+              Stroke="White"
+              StrokeThickness="3"
+              StrokeLineCap="Round"
+              StrokeLineJoin="Round"
+              WidthRequest="28"
+              HeightRequest="28"
+              HorizontalOptions="Center"
+              VerticalOptions="Center"
+            />
+          </Border>
+
+          <Label
+            Text="{x:Static strings:AppStrings.LevelClearedTitle}"
+            FontSize="26"
+            FontAttributes="Bold"
+            HorizontalTextAlignment="Center"
+            SemanticProperties.HeadingLevel="Level1"
+          />
+
+          <Label
+            Text="{Binding LevelClearedSummary}"
+            FontSize="16"
+            HorizontalTextAlignment="Center"
+            TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+          />
+
+          <HorizontalStackLayout Spacing="12" HorizontalOptions="Center" Margin="0,8,0,0">
+            <Button
+              x:Name="ReplayModalButton"
+              AutomationId="ReplayModalButton"
+              Text="{x:Static strings:AppStrings.ReplayButton}"
+              Command="{Binding ReplayLevelCommand}"
+              CornerRadius="24"
+              Padding="20,12"
+            />
+            <Button
+              x:Name="NextLevelModalButton"
+              AutomationId="NextLevelModalButton"
+              Style="{StaticResource PrimaryButtonStyle}"
+              Text="{x:Static strings:AppStrings.NextLevelButton}"
+              Command="{Binding NextLevelCommand}"
+            />
+          </HorizontalStackLayout>
+        </VerticalStackLayout>
+      </Border>
+    </Grid>
+  </components:AdaptiveGameLayout>
+</ContentPage>

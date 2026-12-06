@@ -358,3 +358,142 @@ jobs:
       env:
         TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
       run: dotnet build apps/good-movies/src/GoodMovies.Maui/GoodMovies.Maui.csproj --configuration Release -f net11.0-ios -p:RuntimeIdentifier=$IOS_SIM_RID -p:CodesignKey=- -p:GoodMoviesUseSampleData=false -p:RequireTmdbToken=true
+
+  chroma-sort-unit-tests:
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      MSBuildEnableWorkloadResolver: 'false'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '11.0.100'
+
+    - name: Test ChromaSort.Core
+      run: dotnet test --project apps/chroma-sort/test/ChromaSort.Core.Tests/ChromaSort.Core.Tests.csproj --configuration Release -f net11.0
+
+    - name: Test ChromaSort.ViewModels
+      run: dotnet test --project apps/chroma-sort/test/ChromaSort.ViewModels.Tests/ChromaSort.ViewModels.Tests.csproj --configuration Release -f net11.0
+
+  chroma-sort-ios-simulator:
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    runs-on: xcode-27
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Select Xcode version
+      uses: maxim-lobanov/setup-xcode@v1.6.0
+      with:
+        xcode-version: '27.2'
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '11.0.100'
+
+    - name: Install .NET MAUI iOS workload
+      run: dotnet workload install maui-ios
+
+    - name: Select iOS simulator RID
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ "$(uname -m)" = "arm64" ]; then
+          echo "IOS_SIM_RID=iossimulator-arm64" >> "$GITHUB_ENV"
+        else
+          echo "IOS_SIM_RID=iossimulator-x64" >> "$GITHUB_ENV"
+        fi
+
+    - name: Restore ChromaSort iOS solution
+      run: dotnet restore apps/chroma-sort/ChromaSort.slnx -p:RuntimeIdentifier=$IOS_SIM_RID
+      env:
+        MAUI_TARGET_PLATFORM: ios
+
+    - name: Build ChromaSort iOS simulator
+      run: dotnet build apps/chroma-sort/ChromaSort.slnx --configuration Release --no-restore -p:RuntimeIdentifier=$IOS_SIM_RID -p:CodesignKey=-
+      env:
+        MAUI_TARGET_PLATFORM: ios
+
+    - name: Verify ChromaSort scene lifecycle registration
+      run: |
+        PLIST="apps/chroma-sort/src/ChromaSort.Maui/bin/Release/net11.0-ios/$IOS_SIM_RID/ChromaSort.Maui.app/Info.plist"
+        test "$(plutil -extract UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication.0.UISceneDelegateClassName raw -o - "$PLIST")" = "SceneDelegate"
+        test "$(plutil -extract UIApplicationSceneManifest.UIApplicationSupportsMultipleScenes raw -o - "$PLIST")" = "false"
+
+  chroma-sort-android:
+    if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
+    runs-on: macos-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '11.0.100'
+
+    - name: Install .NET MAUI workload
+      run: dotnet workload install maui
+
+    - name: Setup Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: microsoft
+        java-version: '21'
+
+    - name: Restore ChromaSort Android solution
+      run: dotnet restore apps/chroma-sort/ChromaSort.slnx
+      env:
+        MAUI_TARGET_PLATFORM: android
+
+    - name: Install Android dependencies
+      run: dotnet build apps/chroma-sort/src/ChromaSort.Maui/ChromaSort.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:AcceptAndroidSdkLicenses=True
+      env:
+        MAUI_TARGET_PLATFORM: android
+
+    - name: Build ChromaSort Android solution
+      run: dotnet build apps/chroma-sort/ChromaSort.slnx --configuration Release --no-restore
+      env:
+        MAUI_TARGET_PLATFORM: android
+
+  chroma-sort-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '11.0.100'
+
+    - name: Install .NET MAUI workload
+      run: dotnet workload install maui
+
+    - name: Restore ChromaSort Windows solution
+      run: dotnet restore apps/chroma-sort/ChromaSort.slnx -r win-x64
+      env:
+        MAUI_TARGET_PLATFORM: windows
+
+    - name: Build ChromaSort Windows solution
+      run: dotnet build apps/chroma-sort/ChromaSort.slnx --configuration Release --no-restore -r win-x64
+      env:
+        MAUI_TARGET_PLATFORM: windows

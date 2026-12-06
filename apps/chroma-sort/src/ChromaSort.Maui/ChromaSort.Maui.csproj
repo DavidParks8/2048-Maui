@@ -1,0 +1,123 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Default targets for local development -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))"
+      >net11.0-windows10.0.19041.0;net11.0-ios;net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))"
+      >net11.0-ios;net11.0-maccatalyst;net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('linux'))"
+      >net11.0-android</TargetFrameworks>
+
+    <!-- CI builds: use MAUI_TARGET_PLATFORM environment variable to select target -->
+    <TargetFrameworks Condition="'$(MAUI_TARGET_PLATFORM)' == 'android'"
+      >net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(MAUI_TARGET_PLATFORM)' == 'ios'">net11.0-ios</TargetFrameworks>
+    <TargetFrameworks Condition="'$(MAUI_TARGET_PLATFORM)' == 'maccatalyst'"
+      >net11.0-maccatalyst</TargetFrameworks>
+    <TargetFrameworks Condition="'$(MAUI_TARGET_PLATFORM)' == 'windows'"
+      >net11.0-windows10.0.19041.0</TargetFrameworks>
+
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ChromaSort.Maui</RootNamespace>
+    <AssemblyName>ChromaSort.Maui</AssemblyName>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+
+    <!-- Display name -->
+    <ApplicationTitle>ChromaSort</ApplicationTitle>
+    <ApplicationTitle
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'"
+      >ChromaSort.Maui</ApplicationTitle>
+
+    <!-- App Identifier -->
+    <ApplicationId>com.dappermagna.chromasort</ApplicationId>
+
+    <!-- Versions -->
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''"
+      >1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+
+    <!-- Android specific -->
+    <SupportedOSPlatformVersion
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'"
+      >34.0</SupportedOSPlatformVersion>
+
+    <!-- iOS/Mac Catalyst specific -->
+    <SupportedOSPlatformVersion
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'"
+      >26.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'"
+      >26.0</SupportedOSPlatformVersion>
+
+    <!-- Windows specific -->
+    <SupportedOSPlatformVersion
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'"
+      >10.0.17763.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'"
+      >10.0.17763.0</TargetPlatformMinVersion>
+    <WindowsPackageType
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'"
+      >None</WindowsPackageType>
+    <RuntimeIdentifier
+      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'"
+      >win-x64</RuntimeIdentifier>
+
+    <!-- AOT and compiled bindings -->
+    <MauiStrictXamlCompilation>true</MauiStrictXamlCompilation>
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+    <EnableXamlCBindingDiagnostics>true</EnableXamlCBindingDiagnostics>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishAot Condition="'$(TargetFramework)' != 'net11.0-android'">true</PublishAot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+
+  <!-- iOS: default to simulator RID when none specified, and disable signing for simulator builds -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <RuntimeIdentifier
+      Condition="'$(RuntimeIdentifier)' == '' And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'"
+      >iossimulator-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier
+      Condition="'$(RuntimeIdentifier)' == '' And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'"
+      >iossimulator-x64</RuntimeIdentifier>
+    <CodesignKey Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">-</CodesignKey>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon
+      Include="Resources/AppIcon/appicon.svg"
+      ForegroundFile="Resources/AppIcon/appiconfg.svg"
+      Color="#0F172A"
+    />
+    <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#0F172A" BaseSize="128,128" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\Strings\AppStrings.resx">
+      <Generator></Generator>
+      <LastGenOutput>AppStrings.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <Compile Update="Resources\Strings\AppStrings.Designer.cs">
+      <DesignTime>False</DesignTime>
+      <AutoGen>False</AutoGen>
+      <DependentUpon>AppStrings.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChromaSort.Core\ChromaSort.Core.csproj" />
+    <ProjectReference Include="..\ChromaSort.ViewModels\ChromaSort.ViewModels.csproj" />
+  </ItemGroup>
+</Project>
