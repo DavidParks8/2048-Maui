@@ -1,11 +1,6 @@
+using System.Collections.Immutable;
+
 namespace ChromaSort.Core;
-
-public readonly record struct LevelSpec(int ColorCount, int EmptyTubeCount)
-{
-    public int TotalTubeCount => ColorCount + EmptyTubeCount;
-}
-
-public sealed record LevelDefinition(long Seed, int ColorCount, Tube[] InitialTubes);
 
 /// <summary>
 /// Deterministically generates solvable ChromaSort levels from any positive numeric seed.
@@ -17,6 +12,7 @@ public static class LevelGenerator
     public const long MaxSeed = 999_999_999;
 
     private const int MaxRandomDealAttempts = 32;
+    private const int MaxFallbackPerturbations = 16;
 
     public static LevelSpec GetSpec(long seed)
     {
@@ -48,7 +44,7 @@ public static class LevelGenerator
         SplitMix64 rng = new(mixedSeed);
 
         Span<byte> barPool = stackalloc byte[spec.ColorCount * Tube.Capacity];
-        var tubes = new Tube[spec.TotalTubeCount];
+        Span<Tube> tubes = stackalloc Tube[spec.TotalTubeCount];
 
         for (int attempt = 0; attempt < MaxRandomDealAttempts; attempt++)
         {
@@ -56,10 +52,7 @@ public static class LevelGenerator
             rng.Shuffle(barPool);
 
             DealFullTubes(barPool, spec.ColorCount, tubes);
-            for (int i = spec.ColorCount; i < tubes.Length; i++)
-            {
-                tubes[i] = Tube.Empty;
-            }
+            tubes[spec.ColorCount..].Clear();
 
             if (IsTrivialStart(tubes, spec.ColorCount))
             {
@@ -73,14 +66,66 @@ public static class LevelGenerator
 
             if (verification.Status == SolverStatus.Solved && verification.SolutionDepth >= 2)
             {
-                return new LevelDefinition(seed, spec.ColorCount, tubes);
+                return new LevelDefinition(seed, spec.ColorCount, ImmutableArray.Create(tubes));
             }
         }
 
-        // Guaranteed-solvable deterministic fallback: start solved and mix via reversible swaps
-        // verified by the solver.
-        Tube[] fallback = BuildDeterministicFallback(spec, ref rng);
+        ImmutableArray<Tube> fallback = BuildVerifiedFallback(spec, ref rng);
         return new LevelDefinition(seed, spec.ColorCount, fallback);
+    }
+
+    internal static ImmutableArray<Tube> BuildVerifiedFallback(LevelSpec spec, ref SplitMix64 rng)
+    {
+        Span<Tube> tubes = stackalloc Tube[spec.TotalTubeCount];
+        Span<byte> bars = stackalloc byte[Tube.Capacity];
+
+        // Deterministic cyclic distribution permuted per tube and verified solvable.
+        for (int attempt = 0; attempt < MaxFallbackPerturbations; attempt++)
+        {
+            for (int t = 0; t < spec.ColorCount; t++)
+            {
+                for (int slot = 0; slot < Tube.Capacity; slot++)
+                {
+                    bars[slot] = (byte)((t + slot) % spec.ColorCount);
+                }
+
+                rng.Shuffle(bars);
+                tubes[t] = Tube.FromColors(bars);
+            }
+
+            tubes[spec.ColorCount..].Clear();
+
+            SolverResult verified = ChromaSortSolver.Solve(
+                tubes,
+                ChromaSortSolver.DefaultHintBudget
+            );
+            if (verified.Status == SolverStatus.Solved)
+            {
+                return ImmutableArray.Create(tubes);
+            }
+        }
+
+        return BuildPairwiseFallback(spec);
+    }
+
+    internal static ImmutableArray<Tube> BuildPairwiseFallback(LevelSpec spec)
+    {
+        // Unconditional solvable fallback: adjacent-color 2-bar pair rotation across solved tubes.
+        Span<Tube> tubes = stackalloc Tube[spec.TotalTubeCount];
+        Span<byte> bars = stackalloc byte[Tube.Capacity];
+        for (int t = 0; t < spec.ColorCount; t++)
+        {
+            byte primary = (byte)t;
+            byte swapped = (byte)((t + 1) % spec.ColorCount);
+            bars[0] = primary;
+            bars[1] = primary;
+            bars[2] = swapped;
+            bars[3] = swapped;
+            tubes[t] = Tube.FromColors(bars);
+        }
+
+        tubes[spec.ColorCount..].Clear();
+        return ImmutableArray.Create(tubes);
     }
 
     private static void ValidateSeed(long seed)
@@ -107,7 +152,7 @@ public static class LevelGenerator
         }
     }
 
-    private static void DealFullTubes(ReadOnlySpan<byte> barPool, int colorCount, Tube[] tubes)
+    private static void DealFullTubes(ReadOnlySpan<byte> barPool, int colorCount, Span<Tube> tubes)
     {
         for (int t = 0; t < colorCount; t++)
         {
@@ -132,33 +177,6 @@ public static class LevelGenerator
             }
         }
 
-        // Avoid deals that hand too many near-finished stacks immediately on larger boards.
         return colorCount >= 5 && threeRuns > 1;
-    }
-
-    private static Tube[] BuildDeterministicFallback(LevelSpec spec, ref SplitMix64 rng)
-    {
-        // Cyclic shift mix: each filled tube receives 4 distinct colors in a guaranteed-solvable
-        // Latin-style distribution, then bars within each tube are deterministically permuted.
-        var tubes = new Tube[spec.TotalTubeCount];
-        Span<byte> bars = stackalloc byte[Tube.Capacity];
-
-        for (int t = 0; t < spec.ColorCount; t++)
-        {
-            for (int slot = 0; slot < Tube.Capacity; slot++)
-            {
-                bars[slot] = (byte)((t + slot) % spec.ColorCount);
-            }
-
-            rng.Shuffle(bars);
-            tubes[t] = Tube.FromColors(bars);
-        }
-
-        for (int t = spec.ColorCount; t < tubes.Length; t++)
-        {
-            tubes[t] = Tube.Empty;
-        }
-
-        return tubes;
     }
 }

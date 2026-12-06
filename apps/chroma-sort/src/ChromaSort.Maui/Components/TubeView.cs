@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using ChromaSort.Core;
 using ChromaSort.Maui.Services;
 using ChromaSort.ViewModels;
@@ -21,6 +20,8 @@ public sealed class TubeView : ContentView
     private readonly Border _frame;
     private readonly GraphicsView _canvasView;
     private readonly TubeDrawable _drawable;
+    private readonly SolidColorBrush _backgroundBrush = new(Colors.Transparent);
+    private readonly SolidColorBrush _strokeBrush = new(Colors.Transparent);
 
     private TubeViewModel? _viewModel;
     private Func<ChromaSortSettings>? _getSettings;
@@ -28,6 +29,9 @@ public sealed class TubeView : ContentView
     private Func<bool>? _getReduceMotion;
     private Action<int>? _onTapped;
 
+    private Color? _lastBackgroundColor;
+    private Color? _lastStrokeColor;
+    private double _lastStrokeThickness = -1;
     private int _hiddenTopBarsCount;
     private float _liftProgress;
     private bool _wasSelected;
@@ -48,6 +52,8 @@ public sealed class TubeView : ContentView
         {
             StrokeThickness = 1.5,
             StrokeShape = new RoundRectangle { CornerRadius = 20 },
+            Background = _backgroundBrush,
+            Stroke = _strokeBrush,
             Padding = 0,
             Content = _canvasView,
             Shadow = new Shadow
@@ -93,7 +99,7 @@ public sealed class TubeView : ContentView
         _liftProgress = viewModel.IsSelected ? 1f : 0f;
 
         _frame.AutomationId = $"Tube_{viewModel.DisplayNumber}";
-        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        viewModel.PresentationUpdated += OnPresentationUpdated;
 
         SyncFrameAndSemantics();
         _canvasView.Invalidate();
@@ -103,9 +109,14 @@ public sealed class TubeView : ContentView
     {
         if (_viewModel is not null)
         {
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.PresentationUpdated -= OnPresentationUpdated;
             _viewModel = null;
         }
+
+        _getSettings = null;
+        _getIsDark = null;
+        _getReduceMotion = null;
+        _onTapped = null;
 
         this.AbortAnimation(LiftAnimationName);
         this.AbortAnimation(CompletePopAnimationName);
@@ -167,14 +178,14 @@ public sealed class TubeView : ContentView
         return new RectF(padX, y, barW, barH);
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnPresentationUpdated(object? sender, bool selectionChanged)
     {
         if (_viewModel is null)
         {
             return;
         }
 
-        if (e.PropertyName == nameof(TubeViewModel.IsSelected))
+        if (selectionChanged)
         {
             AnimateLift(_viewModel.IsSelected);
         }
@@ -227,26 +238,39 @@ public sealed class TubeView : ContentView
         bool highContrast =
             settings.HighContrastBorders || settings.Palette == ColorPaletteKind.HighContrast;
 
-        _frame.Background = new SolidColorBrush(
-            ChromaPaletteProvider.GetTubeBackground(isDark, highContrast)
-        );
-        _frame.Stroke = new SolidColorBrush(
-            ChromaPaletteProvider.GetTubeBorder(
-                isDark,
-                highContrast,
-                _viewModel.IsSelected,
-                _viewModel.IsComplete,
-                _viewModel.IsHintSource,
-                _viewModel.IsHintDestination
-            )
-        );
+        Color bgColor = ChromaPaletteProvider.GetTubeBackground(isDark, highContrast);
+        if (_lastBackgroundColor != bgColor)
+        {
+            _lastBackgroundColor = bgColor;
+            _backgroundBrush.Color = bgColor;
+        }
 
-        _frame.StrokeThickness =
+        Color strokeColor = ChromaPaletteProvider.GetTubeBorder(
+            isDark,
+            highContrast,
+            _viewModel.IsSelected,
+            _viewModel.IsComplete,
+            _viewModel.IsHintSource,
+            _viewModel.IsHintDestination
+        );
+        if (_lastStrokeColor != strokeColor)
+        {
+            _lastStrokeColor = strokeColor;
+            _strokeBrush.Color = strokeColor;
+        }
+
+        double thickness =
             _viewModel.IsSelected || _viewModel.IsHintSource || _viewModel.IsHintDestination
                 ? (highContrast ? 3.5 : 3.0)
             : highContrast ? 2.5
             : _viewModel.IsComplete ? 2.2
             : 1.5;
+
+        if (Math.Abs(_lastStrokeThickness - thickness) > 0.01)
+        {
+            _lastStrokeThickness = thickness;
+            _frame.StrokeThickness = thickness;
+        }
 
         SemanticProperties.SetDescription(_frame, _viewModel.SemanticDescription);
         SemanticProperties.SetHint(_frame, _viewModel.SemanticHint);
@@ -255,6 +279,11 @@ public sealed class TubeView : ContentView
     private sealed class TubeDrawable(TubeView owner) : IDrawable
     {
         private static readonly float[] EmptySlotDash = [5f, 4f];
+        private static readonly Color BadgeCompleteDark = Color.FromArgb("#30D158");
+        private static readonly Color BadgeCompleteLight = Color.FromArgb("#34C759");
+        private static readonly Color BadgeCheckDarkInk = Color.FromArgb("#08101E");
+        private static readonly Color BadgeHintSourceDark = Color.FromArgb("#FF9F0A");
+        private static readonly Color BadgeHintSourceLight = Color.FromArgb("#FF9500");
 
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
@@ -316,7 +345,7 @@ public sealed class TubeView : ContentView
                 DrawCompleteBadge(canvas, dirtyRect, isDark);
             }
 
-            // Non-color-only badge for Hint source ("FROM") / destination ("TO").
+            // Non-color-only directional chevron badge for Hint source / destination.
             if (owner._viewModel.IsHintSource || owner._viewModel.IsHintDestination)
             {
                 DrawHintBadge(canvas, dirtyRect, owner._viewModel.IsHintSource, isDark);
@@ -330,19 +359,14 @@ public sealed class TubeView : ContentView
             float cy = badgeR + 2f;
 
             canvas.SaveState();
-            canvas.FillColor = isDark ? Color.FromArgb("#34D399") : Color.FromArgb("#16A34A");
+            canvas.FillColor = isDark ? BadgeCompleteDark : BadgeCompleteLight;
             canvas.FillCircle(cx, cy, badgeR);
 
-            canvas.StrokeColor = isDark ? Color.FromArgb("#08101E") : Colors.White;
+            canvas.StrokeColor = isDark ? BadgeCheckDarkInk : Colors.White;
             canvas.StrokeSize = 2f;
             canvas.StrokeLineCap = LineCap.Round;
-            canvas.StrokeLineJoin = LineJoin.Round;
-
-            PathF check = new();
-            check.MoveTo(cx - 3.2f, cy + 0.2f);
-            check.LineTo(cx - 0.8f, cy + 2.8f);
-            check.LineTo(cx + 3.6f, cy - 2.6f);
-            canvas.DrawPath(check);
+            canvas.DrawLine(cx - 3.2f, cy + 0.2f, cx - 0.8f, cy + 2.8f);
+            canvas.DrawLine(cx - 0.8f, cy + 2.8f, cx + 3.6f, cy - 2.6f);
             canvas.RestoreState();
         }
 
@@ -353,33 +377,28 @@ public sealed class TubeView : ContentView
             bool isDark
         )
         {
-            float size = 10f;
+            float halfW = 5.2f;
             float cx = dirtyRect.Center.X;
             float cy = 7f;
 
             canvas.SaveState();
-            canvas.FillColor = isSource
-                ? (isDark ? Color.FromArgb("#FBBF24") : Color.FromArgb("#D97706"))
-                : (isDark ? Color.FromArgb("#4ADE80") : Color.FromArgb("#16A34A"));
+            canvas.StrokeColor = isSource
+                ? (isDark ? BadgeHintSourceDark : BadgeHintSourceLight)
+                : (isDark ? BadgeCompleteDark : BadgeCompleteLight);
+            canvas.StrokeSize = 2.4f;
+            canvas.StrokeLineCap = LineCap.Round;
 
-            PathF arrow = new();
             if (isSource)
             {
-                // Upward chevron (pick from here)
-                arrow.MoveTo(cx - (size * 0.55f), cy + 3f);
-                arrow.LineTo(cx, cy - 3.5f);
-                arrow.LineTo(cx + (size * 0.55f), cy + 3f);
+                canvas.DrawLine(cx - halfW, cy + 2.5f, cx, cy - 2.8f);
+                canvas.DrawLine(cx, cy - 2.8f, cx + halfW, cy + 2.5f);
             }
             else
             {
-                // Downward chevron (drop here)
-                arrow.MoveTo(cx - (size * 0.55f), cy - 3f);
-                arrow.LineTo(cx, cy + 3.5f);
-                arrow.LineTo(cx + (size * 0.55f), cy - 3f);
+                canvas.DrawLine(cx - halfW, cy - 2.5f, cx, cy + 2.8f);
+                canvas.DrawLine(cx, cy + 2.8f, cx + halfW, cy - 2.5f);
             }
 
-            arrow.Close();
-            canvas.FillPath(arrow);
             canvas.RestoreState();
         }
     }

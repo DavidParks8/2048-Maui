@@ -4,12 +4,9 @@ namespace ChromaSort.Maui;
 
 public partial class App : Application
 {
-    public IServiceProvider Services { get; }
-
-    public App(IServiceProvider services, SettingsStore settingsStore)
+    public App(SettingsStore settingsStore)
     {
         InitializeComponent();
-        Services = services;
         settingsStore.ApplyCurrentTheme();
     }
 

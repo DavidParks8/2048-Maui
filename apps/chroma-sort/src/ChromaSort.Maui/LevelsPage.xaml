@@ -36,6 +36,7 @@
               ReturnType="Go"
               Text="{Binding SeedInputText, Mode=TwoWay}"
               Placeholder="{x:Static strings:AppStrings.SeedInputPlaceholder}"
+              SemanticProperties.Description="{x:Static strings:AppStrings.JumpToSeedSection}"
               Completed="OnSeedEntryCompleted"
               FontSize="17"
               MinimumHeightRequest="48"

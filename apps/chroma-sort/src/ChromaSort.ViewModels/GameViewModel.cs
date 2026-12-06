@@ -16,6 +16,8 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     private readonly IAccessibilitySettingsService _accessibilitySettings;
     private readonly ILocalizationService _localization;
     private readonly INavigationService _navigation;
+    private readonly StringBuilder _descriptionBuilder = new(64);
+    private readonly int _hintBudget;
 
     private ChromaSortGameEngine _engine;
     private int _hintFromTube = -1;
@@ -35,6 +37,9 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _movesText = string.Empty;
+
+    [ObservableProperty]
+    private string _levelHeaderSemanticDescription = string.Empty;
 
     [ObservableProperty]
     private bool _isCurrentLevelCompleted;
@@ -88,6 +93,29 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         ILocalizationService localization,
         INavigationService navigation
     )
+        : this(
+            settingsStore,
+            progressStore,
+            screenReader,
+            haptics,
+            accessibilitySettings,
+            localization,
+            navigation,
+            initialEngine: null,
+            hintBudget: ChromaSortSolver.DefaultHintBudget
+        ) { }
+
+    internal GameViewModel(
+        SettingsStore settingsStore,
+        GameProgressStore progressStore,
+        IScreenReaderService screenReader,
+        IHapticService haptics,
+        IAccessibilitySettingsService accessibilitySettings,
+        ILocalizationService localization,
+        INavigationService navigation,
+        ChromaSortGameEngine? initialEngine,
+        int hintBudget
+    )
     {
         _settingsStore = settingsStore;
         _progressStore = progressStore;
@@ -96,13 +124,16 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         _accessibilitySettings = accessibilitySettings;
         _localization = localization;
         _navigation = navigation;
+        _hintBudget = hintBudget;
 
         _settingsStore.SettingsChanged += OnSettingsOrAccessibilityChanged;
         _accessibilitySettings.AccessibilitySettingsChanged += OnSettingsOrAccessibilityChanged;
 
-        _engine = _progressStore.LoadOrCreateInitialGame();
+        _engine = initialEngine ?? _progressStore.LoadOrCreateInitialGame();
         SyncFullBoardFromEngine(notifyReload: false);
     }
+
+    public void RefreshAccessibilityState() => OnPropertyChanged(nameof(EffectiveReduceMotion));
 
     public void LoadSeed(long seed)
     {
@@ -172,10 +203,6 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         ClearHintAndStatus();
 
         MoveRecord move = result.Move;
-        Tubes[move.FromTube].State = _engine.GetTube(move.FromTube);
-        Tubes[move.FromTube].IsComplete = Tubes[move.FromTube].State.IsComplete;
-        Tubes[move.ToTube].State = _engine.GetTube(move.ToTube);
-        Tubes[move.ToTube].IsComplete = Tubes[move.ToTube].State.IsComplete;
 
         if (result.IsLevelWon)
         {
@@ -232,11 +259,6 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         IsLevelCleared = false;
         ClearHintAndStatus();
 
-        Tubes[undone.FromTube].State = _engine.GetTube(undone.FromTube);
-        Tubes[undone.FromTube].IsComplete = Tubes[undone.FromTube].State.IsComplete;
-        Tubes[undone.ToTube].State = _engine.GetTube(undone.ToTube);
-        Tubes[undone.ToTube].IsComplete = Tubes[undone.ToTube].State.IsComplete;
-
         _progressStore.SaveCurrentGame(_engine);
         PerformHaptic(HapticPattern.Select);
         UpdateCommandFlagsAndCounters();
@@ -275,18 +297,17 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _engine.Reset();
-        _progressStore.SaveCurrentGame(_engine);
-        PerformHaptic(HapticPattern.Select);
-        SyncFullBoardFromEngine(notifyReload: true);
-        _screenReader.Announce(_localization.FormatResetAnnouncement(_engine.Seed));
+        RestartCurrentLevel();
     }
 
     [RelayCommand]
-    private void ReplayLevel()
+    private void ReplayLevel() => RestartCurrentLevel();
+
+    private void RestartCurrentLevel()
     {
         _engine.Reset();
         _progressStore.SaveCurrentGame(_engine);
+        PerformHaptic(HapticPattern.Select);
         SyncFullBoardFromEngine(notifyReload: true);
         _screenReader.Announce(_localization.FormatResetAnnouncement(_engine.Seed));
     }
@@ -300,7 +321,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         }
 
         SelectedTubeIndex = -1;
-        SolverResult result = _engine.FindHint();
+        SolverResult result = _engine.FindHint(_hintBudget);
 
         if (result.Status == SolverStatus.Solved && result.FirstMove is MoveRecord hint)
         {
@@ -417,6 +438,8 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     {
         MoveCount = _engine.MoveCount;
         MovesText = _localization.FormatMovesCount(_engine.MoveCount);
+        LevelHeaderSemanticDescription =
+            $"{_localization.FormatLevelTileDescription(_engine.Seed, IsCurrentLevelCompleted, isCurrent: false)}, {MovesText}";
         CanUndo = _engine.CanUndo;
         CanReset = _engine.MoveCount > 0 || IsLevelCleared;
         CanRequestHint = !IsLevelCleared;
@@ -447,7 +470,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         HasStatusBanner = false;
     }
 
-    private void RefreshTubePresentationStates()
+    private void RefreshTubePresentationStates(bool forceVisualRefresh = false)
     {
         bool hasSelection =
             SelectedTubeIndex >= 0
@@ -461,40 +484,46 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         {
             TubeViewModel vm = Tubes[i];
             Tube state = _engine.GetTube(i);
-            vm.State = state;
-            vm.IsSelected = i == SelectedTubeIndex;
-            vm.IsComplete = state.IsComplete;
-            vm.IsHintSource = i == _hintFromTube;
-            vm.IsHintDestination = i == _hintToTube;
-            vm.IsValidTarget =
+            bool isSelected = i == SelectedTubeIndex;
+            bool isHintSource = i == _hintFromTube;
+            bool isHintDestination = i == _hintToTube;
+            bool isValidTarget =
                 hasSelection
                 && i != SelectedTubeIndex
                 && _engine.CanMove(SelectedTubeIndex, i, out _);
 
             string baseDesc = BuildTubeDescription(i + 1, state);
-            if (vm.IsSelected)
+            if (isSelected)
             {
                 baseDesc = _localization.FormatTubeSelectedPrefix(baseDesc);
             }
-            else if (vm.IsHintSource)
+            else if (isHintSource)
             {
                 baseDesc = _localization.FormatTubeHintSourcePrefix(baseDesc);
             }
-            else if (vm.IsHintDestination)
+            else if (isHintDestination)
             {
                 baseDesc = _localization.FormatTubeHintDestinationPrefix(baseDesc);
             }
 
-            vm.SemanticDescription = baseDesc;
-            vm.SemanticHint = hasSelection
-                ? vm.IsSelected
+            string hint = hasSelection
+                ? isSelected
                     ? _localization.FormatTubeSelectedHint()
-                    : vm.IsValidTarget
+                    : isValidTarget
                         ? _localization.FormatTubeValidTargetHint(selectedColorLabel)
                         : _localization.FormatTubeInvalidTargetHint(selectedColorLabel)
                 : _localization.FormatTubeDefaultHint();
 
-            vm.TouchVisual();
+            vm.ApplyPresentation(
+                state,
+                isSelected,
+                isHintSource,
+                isHintDestination,
+                isValidTarget,
+                baseDesc,
+                hint,
+                forceVisualRefresh
+            );
         }
     }
 
@@ -511,7 +540,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         }
 
         // Describe bars top-to-bottom grouping adjacent identical bars for crisp VoiceOver reading.
-        StringBuilder summary = new();
+        _descriptionBuilder.Clear();
         int idx = tube.Count - 1;
         while (idx >= 0)
         {
@@ -522,19 +551,19 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 run++;
             }
 
-            if (summary.Length > 0)
+            if (_descriptionBuilder.Length > 0)
             {
-                summary.Append(", ");
+                _descriptionBuilder.Append(", ");
             }
 
             string label = FormatColorLabel(color);
             if (run > 1)
             {
-                summary.Append(run).Append(' ').Append(label);
+                _descriptionBuilder.Append(run).Append(' ').Append(label);
             }
             else
             {
-                summary.Append(label);
+                _descriptionBuilder.Append(label);
             }
 
             idx -= run;
@@ -544,7 +573,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
             tubeNumber,
             tube.Count,
             Tube.Capacity,
-            summary.ToString()
+            _descriptionBuilder.ToString()
         );
     }
 
@@ -594,7 +623,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(CurrentSettings));
         OnPropertyChanged(nameof(EffectiveReduceMotion));
-        RefreshTubePresentationStates();
+        RefreshTubePresentationStates(forceVisualRefresh: true);
         VisualSettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 

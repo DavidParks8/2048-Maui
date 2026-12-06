@@ -19,6 +19,8 @@
       Command="{Binding OpenSettingsCommand}"
       Order="Primary"
       Priority="0"
+      SemanticProperties.Description="{x:Static strings:AppStrings.SettingsButton}"
+      SemanticProperties.Hint="{x:Static strings:AppStrings.SettingsButtonHint}"
     />
   </ContentPage.ToolbarItems>
 
@@ -40,7 +42,7 @@
         components:LiquidGlass.CornerRadius="26"
         components:LiquidGlass.IsInteractive="True"
         AutomationProperties.IsInAccessibleTree="True"
-        SemanticProperties.Description="{Binding LevelTitle}"
+        SemanticProperties.Description="{Binding LevelHeaderSemanticDescription}"
         SemanticProperties.Hint="{x:Static strings:AppStrings.LevelsButtonHint}"
       >
         <Border.GestureRecognizers>
@@ -70,7 +72,6 @@
             FontAttributes="Bold"
             LineBreakMode="NoWrap"
             VerticalTextAlignment="Center"
-            SemanticProperties.HeadingLevel="Level1"
             AutomationProperties.IsInAccessibleTree="False"
           />
 

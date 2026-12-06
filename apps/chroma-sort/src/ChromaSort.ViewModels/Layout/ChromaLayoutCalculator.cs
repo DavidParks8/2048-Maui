@@ -1,61 +1,5 @@
 namespace ChromaSort.ViewModels;
 
-public readonly record struct LayoutRect(double X, double Y, double Width, double Height)
-{
-    public double Left => X;
-    public double Top => Y;
-    public double Right => X + Width;
-    public double Bottom => Y + Height;
-    public double CenterX => X + (Width / 2);
-    public double CenterY => Y + (Height / 2);
-    public bool IsEmpty => Width <= 0 || Height <= 0;
-
-    public LayoutRect Intersect(LayoutRect other)
-    {
-        double left = Math.Max(Left, other.Left);
-        double top = Math.Max(Top, other.Top);
-        double right = Math.Min(Right, other.Right);
-        double bottom = Math.Min(Bottom, other.Bottom);
-        return right > left && bottom > top
-            ? new LayoutRect(left, top, right - left, bottom - top)
-            : default;
-    }
-}
-
-public readonly record struct LayoutSize(double Width, double Height);
-
-public enum ChromaLayoutKind
-{
-    Stacked = 0,
-    SideBySide = 1,
-    SplitVertical = 2,
-    SplitHorizontal = 3,
-}
-
-public readonly record struct ChromaBoardGridSpec(
-    int Columns,
-    int Rows,
-    double TubeWidth,
-    double TubeHeight,
-    double HorizontalGap,
-    double VerticalGap
-)
-{
-    public double TotalWidth => Columns * TubeWidth + Math.Max(0, Columns - 1) * HorizontalGap;
-    public double TotalHeight => Rows * TubeHeight + Math.Max(0, Rows - 1) * VerticalGap;
-}
-
-public readonly record struct ChromaPageLayout(
-    ChromaLayoutKind Kind,
-    LayoutRect BoardArea,
-    LayoutRect HeaderArea,
-    LayoutRect StatusArea,
-    LayoutRect ActionsArea,
-    ChromaBoardGridSpec GridSpec,
-    LayoutRect? BoardPane = null,
-    LayoutRect? ConsolePane = null
-);
-
 /// <summary>
 /// Pure, platform-agnostic responsive layout calculator supporting portrait phones,
 /// wide tablets/desktops, open iPhone Duo, folded iPhone Duo (vertical book &amp; horizontal
@@ -133,8 +77,8 @@ public static class ChromaLayoutCalculator
             return split;
         }
 
-        // If a fold exists but console cannot fit cleanly in its pane (e.g. huge Dynamic Type),
-        // stay entirely inside the largest clear non-crease region.
+        // If a fold exists but the console cannot fit cleanly in its pane, keep everything
+        // inside the largest clear non-crease region.
         LayoutRect effectiveBounds = fold is LayoutRect activeFold
             ? ExcludeReservedRegion(bounds, activeFold)
             : bounds;
@@ -188,8 +132,8 @@ public static class ChromaLayoutCalculator
             double hGap = Math.Clamp(boardWidth * 0.025, 8, 18);
             double vGap = Math.Clamp(boardHeight * 0.028, 10, 20);
 
-            double maxW = (boardWidth - (cols - 1) * hGap) / cols;
-            double maxH = (boardHeight - (rows - 1) * vGap) / rows;
+            double maxW = (boardWidth - ((cols - 1) * hGap)) / cols;
+            double maxH = (boardHeight - ((rows - 1) * vGap)) / rows;
             if (maxW <= 0 || maxH <= 0)
             {
                 continue;
@@ -204,16 +148,10 @@ public static class ChromaLayoutCalculator
             double tubeHeight = Math.Min(maxH, tubeWidth * MaxTubeAspect);
             tubeWidth = Math.Min(tubeWidth, tubeHeight / MinTubeAspect);
 
-            if (tubeWidth <= 0 || tubeHeight <= 0)
-            {
-                continue;
-            }
-
-            // Prefer larger tubes, slight bonus for fewer unbalanced orphan cells on last row.
             int emptyCells = (cols * rows) - tubeCount;
             double balancePenalty = 1.0 - (emptyCells * 0.025);
             double aspectDelta = Math.Abs((tubeHeight / tubeWidth) - IdealTubeAspect);
-            double aspectBonus = 1.0 / (1.0 + aspectDelta * 0.25);
+            double aspectBonus = 1.0 / (1.0 + (aspectDelta * 0.25));
             double score = (tubeWidth * tubeHeight) * balancePenalty * aspectBonus;
 
             if (score > bestScore)
@@ -251,15 +189,9 @@ public static class ChromaLayoutCalculator
         double boardMaxH = Math.Max(0, bounds.Bottom - actionsH - GroupGap - boardTop);
         ChromaBoardGridSpec grid = ComputeTubeGrid(contentWidth, boardMaxH, tubeCount);
 
-        double actualBoardW = Math.Min(contentWidth, Math.Max(grid.TotalWidth, contentWidth * 0.7));
-        double actualBoardH = Math.Min(boardMaxH, grid.TotalHeight);
-        LayoutRect boardRect = new(
-            bounds.CenterX - (actualBoardW / 2),
-            boardTop + Math.Max(0, (boardMaxH - actualBoardH) / 2),
-            actualBoardW,
-            actualBoardH
-        );
-
+        // Give BoardArea the full available vertical space between header and dock so
+        // top-row parabolic bar-flight arcs and confetti never clip at the top edge.
+        LayoutRect boardRect = new(left, boardTop, contentWidth, boardMaxH);
         LayoutRect actionsRect = new(left, bounds.Bottom - actionsH, contentWidth, actionsH);
 
         return new ChromaPageLayout(
@@ -321,13 +253,6 @@ public static class ChromaLayoutCalculator
             bounds.Height
         );
 
-        LayoutRect boardRect = new(
-            boardPane.CenterX - (grid.TotalWidth / 2),
-            boardPane.CenterY - (grid.TotalHeight / 2),
-            grid.TotalWidth,
-            grid.TotalHeight
-        );
-
         double consoleTop = consolePane.CenterY - (consoleTotalH / 2);
         LayoutRect headerRect = new(consolePane.Left, consoleTop, consoleW, headerH);
         LayoutRect statusRect =
@@ -339,7 +264,7 @@ public static class ChromaLayoutCalculator
 
         return new ChromaPageLayout(
             ChromaLayoutKind.SideBySide,
-            boardRect,
+            boardPane,
             headerRect,
             statusRect,
             actionsRect,
@@ -392,15 +317,12 @@ public static class ChromaLayoutCalculator
         double actionsH = Math.Max(52, actionsSize.Height);
         double consoleBlockH =
             headerH + (statusH > 0 ? statusH + GroupGap : 0) + GroupGap + actionsH;
-        double minConsoleW = Math.Min(
-            consolePane.Width,
-            Math.Max(headerSize.Width, actionsSize.Width)
-        );
+        double requiredConsoleW = Math.Max(headerSize.Width, actionsSize.Width);
 
         if (
             consoleBlockH > consolePane.Height
             || consolePane.Width < 180
-            || minConsoleW > consolePane.Width
+            || requiredConsoleW > consolePane.Width
         )
         {
             return null;
@@ -411,13 +333,6 @@ public static class ChromaLayoutCalculator
         {
             return null;
         }
-
-        LayoutRect boardRect = new(
-            boardPane.CenterX - (grid.TotalWidth / 2),
-            boardPane.CenterY - (grid.TotalHeight / 2),
-            grid.TotalWidth,
-            grid.TotalHeight
-        );
 
         double consoleW = Math.Min(consolePane.Width, 560);
         double consoleLeft = consolePane.CenterX - (consoleW / 2);
@@ -433,7 +348,7 @@ public static class ChromaLayoutCalculator
 
         return new ChromaPageLayout(
             horizontal ? ChromaLayoutKind.SplitHorizontal : ChromaLayoutKind.SplitVertical,
-            boardRect,
+            boardPane,
             headerRect,
             statusRect,
             actionsRect,

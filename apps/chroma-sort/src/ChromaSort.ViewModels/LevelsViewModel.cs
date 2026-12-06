@@ -7,13 +7,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ChromaSort.ViewModels;
 
-public sealed record LevelTileItem(
-    long Seed,
-    bool IsCompleted,
-    bool IsCurrent,
-    string SemanticDescription
-);
-
 public sealed partial class LevelsViewModel : ObservableObject
 {
     public const int PageSize = 50;

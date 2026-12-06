@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using ChromaSort.Core;
 
 namespace ChromaSort.Core.Tests;
@@ -17,7 +18,7 @@ public sealed class LevelGeneratorAndSolverTests
 
             Assert.AreEqual(first.Seed, second.Seed);
             Assert.AreEqual(first.ColorCount, second.ColorCount);
-            CollectionAssert.AreEqual(first.InitialTubes, second.InitialTubes);
+            CollectionAssert.AreEqual(first.InitialTubes.ToArray(), second.InitialTubes.ToArray());
         }
     }
 
@@ -29,6 +30,55 @@ public sealed class LevelGeneratorAndSolverTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
             LevelGenerator.Generate(LevelGenerator.MaxSeed + 1)
         );
+    }
+
+    [TestMethod]
+    public void BuildVerifiedFallback_ProducesValidSolvableBoardAcrossColorCounts()
+    {
+        int[] colorCounts = [3, 6, 10, 12];
+        foreach (int colors in colorCounts)
+        {
+            SplitMix64 rng = new((ulong)colors * 1337UL);
+            LevelSpec spec = new(colors, EmptyTubeCount: 2);
+            ImmutableArray<Tube> tubes = LevelGenerator.BuildVerifiedFallback(spec, ref rng);
+
+            Assert.AreEqual(spec.TotalTubeCount, tubes.Length);
+            Assert.IsFalse(ChromaSortSolver.IsWon(tubes.AsSpan()));
+            SolverResult solved = ChromaSortSolver.Solve(tubes.AsSpan());
+            Assert.AreEqual(SolverStatus.Solved, solved.Status);
+
+            ImmutableArray<Tube> pairwise = LevelGenerator.BuildPairwiseFallback(spec);
+            Assert.AreEqual(spec.TotalTubeCount, pairwise.Length);
+            Assert.AreEqual(SolverStatus.Solved, ChromaSortSolver.Solve(pairwise.AsSpan()).Status);
+        }
+    }
+
+    [TestMethod]
+    public void Solve_AlreadyWonBudgetExceededAndValidationGuards_BehavePredictably()
+    {
+        Tube[] won = [Tube.FromColors([0, 0, 0, 0]), Tube.Empty];
+        SolverResult wonResult = ChromaSortSolver.Solve(won);
+        Assert.AreEqual(SolverStatus.Solved, wonResult.Status);
+        Assert.IsNull(wonResult.FirstMove);
+        Assert.AreEqual(0, wonResult.SolutionDepth);
+
+        LevelDefinition hard = LevelGenerator.Generate(50);
+        SolverResult capped = ChromaSortSolver.Solve(
+            hard.InitialTubes.AsSpan(),
+            maxExpandedStates: 1
+        );
+        Assert.AreEqual(SolverStatus.BudgetExceeded, capped.Status);
+        Assert.IsNull(capped.FirstMove);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            ChromaSortSolver.Solve(won, maxExpandedStates: 0)
+        );
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            ChromaSortSolver.Solve(new Tube[ChromaSortSolver.MaxSupportedTubes + 1])
+        );
+
+        SplitMix64 rng = new(42);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => rng.NextInt(0));
     }
 
     [TestMethod]
@@ -60,7 +110,7 @@ public sealed class LevelGeneratorAndSolverTests
                 $"Seed {seed} tube count mismatch."
             );
             Assert.IsFalse(
-                ChromaSortSolver.IsWon(level.InitialTubes),
+                ChromaSortSolver.IsWon(level.InitialTubes.AsSpan()),
                 $"Seed {seed} started solved."
             );
 
@@ -83,7 +133,7 @@ public sealed class LevelGeneratorAndSolverTests
                 );
             }
 
-            SolverResult solved = ChromaSortSolver.Solve(level.InitialTubes);
+            SolverResult solved = ChromaSortSolver.Solve(level.InitialTubes.AsSpan());
             Assert.AreEqual(
                 SolverStatus.Solved,
                 solved.Status,

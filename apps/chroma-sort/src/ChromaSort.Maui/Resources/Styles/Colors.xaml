@@ -4,14 +4,9 @@
   xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
   xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
 >
-  <Color x:Key="White">#FFFFFF</Color>
-  <Color x:Key="Black">#000000</Color>
-
   <!-- Apple HIG Canvas & Ambient Surfaces -->
   <Color x:Key="GameSurfaceLight">#F2F2F7</Color>
-  <Color x:Key="GameSurfaceLightBottom">#E7ECF5</Color>
   <Color x:Key="GameSurfaceDark">#070B14</Color>
-  <Color x:Key="GameSurfaceDarkBottom">#11192C</Color>
 
   <!-- Cross-platform Glass Fallbacks (non-Apple; Apple uses native UIGlassEffect) -->
   <Color x:Key="ControlSurfaceLight">#E6FFFFFF</Color>
@@ -68,8 +63,6 @@
 
   <Color x:Key="ErrorTextLight">#FF3B30</Color>
   <Color x:Key="ErrorTextDark">#FF453A</Color>
-
-  <x:Double x:Key="NativeCardCornerRadius">26</x:Double>
 
   <!-- Subtle ambient canvas gradients so floating Liquid Glass controls have optical depth -->
   <LinearGradientBrush x:Key="GameCanvasLight" StartPoint="0,0" EndPoint="0,1">

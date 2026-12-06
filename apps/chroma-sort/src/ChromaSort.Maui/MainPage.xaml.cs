@@ -13,12 +13,18 @@ public partial class MainPage : ContentPage
 
     private readonly GameViewModel _viewModel;
     private readonly List<TubeView> _tubeViews = [];
+    private readonly Stack<TubeView> _tubeViewPool = [];
     private readonly BoardOverlayDrawable _overlayDrawable;
     private readonly BoardAnimationCoordinator _animator;
+    private readonly Func<ChromaSortSettings> _getSettings;
+    private readonly Func<bool> _getReduceMotion;
+    private readonly Action<int> _onTubeTapped;
 
     private ChromaLayoutKind? _lastLayoutKind;
     private ChromaPageLayout _currentLayout;
     private bool _isVictoryModalShown;
+    private bool _isPageVisible;
+    private bool? _lastToolbarIsDark;
 
     partial void ConnectDisplayRegions();
 
@@ -34,7 +40,11 @@ public partial class MainPage : ContentPage
         _viewModel = viewModel;
         BindingContext = viewModel;
 
-        _overlayDrawable = new BoardOverlayDrawable(() => _viewModel.CurrentSettings, IsDarkTheme);
+        _getSettings = () => _viewModel.CurrentSettings;
+        _getReduceMotion = () => _viewModel.EffectiveReduceMotion;
+        _onTubeTapped = index => _viewModel.TapTubeCommand.Execute(index);
+
+        _overlayDrawable = new BoardOverlayDrawable(_getSettings, IsDarkTheme);
         BoardAnimationOverlay.Drawable = _overlayDrawable;
         _animator = new BoardAnimationCoordinator(BoardAnimationOverlay, _overlayDrawable);
 
@@ -42,7 +52,7 @@ public partial class MainPage : ContentPage
         RootLayout.NativeLayoutUpdated += OnNativeLayoutUpdated;
         RootLayout.HandlerChanged += OnRootLayoutHandlerChanged;
 
-        RebuildTubeViews();
+        SyncTubeViewsFromViewModel();
         UpdateToolbarIcons();
         SyncVictoryModalVisibility(animate: false);
     }
@@ -50,18 +60,20 @@ public partial class MainPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _isPageVisible = true;
+        _viewModel.RefreshAccessibilityState();
         SubscribeRuntimeEvents();
         ConnectDisplayRegions();
         UpdateToolbarIcons();
-        bool needsRebuild =
+        bool needsRebind =
             _tubeViews.Count != _viewModel.Tubes.Count
             || (_tubeViews.Count > 0 && !_tubeViews[0].IsBoundTo(_viewModel.Tubes[0]));
 
-        if (needsRebuild)
+        if (needsRebind)
         {
             _animator.CancelAll(_tubeViews);
             HideVictoryModalImmediate();
-            RebuildTubeViews();
+            SyncTubeViewsFromViewModel();
         }
         else
         {
@@ -74,9 +86,10 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        _isPageVisible = false;
         UnsubscribeRuntimeEvents();
         EndBoardPostureTransition();
-        _animator.CancelFlightAndSnap();
+        _animator.CancelAll(_tubeViews);
         DisconnectDisplayRegions();
         base.OnDisappearing();
     }
@@ -150,7 +163,14 @@ public partial class MainPage : ContentPage
 
     private void UpdateToolbarIcons()
     {
-        ImageSource? settingsIcon = PlatformToolbarIcons.CreateSettingsIcon(IsDarkTheme());
+        bool isDark = IsDarkTheme();
+        if (_lastToolbarIsDark == isDark)
+        {
+            return;
+        }
+
+        _lastToolbarIsDark = isDark;
+        ImageSource? settingsIcon = PlatformToolbarIcons.CreateSettingsIcon(isDark);
         if (settingsIcon is not null)
         {
             ToolbarSettingsItem.IconImageSource = settingsIcon;
@@ -239,7 +259,7 @@ public partial class MainPage : ContentPage
     {
         _animator.CancelAll(_tubeViews);
         HideVictoryModalImmediate();
-        RebuildTubeViews();
+        SyncTubeViewsFromViewModel();
         UpdateResponsiveLayout();
     }
 
@@ -252,7 +272,7 @@ public partial class MainPage : ContentPage
             _viewModel.EffectiveReduceMotion,
             onVictoryModalReady: () =>
             {
-                if (_viewModel.IsLevelCleared)
+                if (_isPageVisible && _viewModel.IsLevelCleared)
                 {
                     SyncVictoryModalVisibility(animate: !_viewModel.EffectiveReduceMotion);
                 }
@@ -268,28 +288,38 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void RebuildTubeViews()
+    private void SyncTubeViewsFromViewModel()
     {
-        foreach (TubeView view in _tubeViews)
+        int targetCount = _viewModel.Tubes.Count;
+
+        // Return excess TubeViews to the pool instead of recreating controls on every reset/level change.
+        while (_tubeViews.Count > targetCount)
         {
-            view.Detach();
+            int lastIndex = _tubeViews.Count - 1;
+            TubeView removed = _tubeViews[lastIndex];
+            removed.Detach();
+            TubesLayer.Children.Remove(removed);
+            _tubeViews.RemoveAt(lastIndex);
+            _tubeViewPool.Push(removed);
         }
 
-        _tubeViews.Clear();
-        TubesLayer.Children.Clear();
-
-        for (int i = 0; i < _viewModel.Tubes.Count; i++)
+        while (_tubeViews.Count < targetCount)
         {
-            TubeView tubeView = new();
-            tubeView.Bind(
-                _viewModel.Tubes[i],
-                () => _viewModel.CurrentSettings,
-                IsDarkTheme,
-                () => _viewModel.EffectiveReduceMotion,
-                index => _viewModel.TapTubeCommand.Execute(index)
-            );
-            _tubeViews.Add(tubeView);
-            TubesLayer.Children.Add(tubeView);
+            TubeView view = _tubeViewPool.Count > 0 ? _tubeViewPool.Pop() : new TubeView();
+            _tubeViews.Add(view);
+            TubesLayer.Children.Add(view);
+        }
+
+        for (int i = 0; i < targetCount; i++)
+        {
+            _tubeViews[i]
+                .Bind(
+                    _viewModel.Tubes[i],
+                    _getSettings,
+                    IsDarkTheme,
+                    _getReduceMotion,
+                    _onTubeTapped
+                );
         }
     }
 

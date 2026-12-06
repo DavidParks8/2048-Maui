@@ -438,10 +438,24 @@ jobs:
         dotnet-version: '11.0.100'
 
     - name: Test ChromaSort.Core
-      run: dotnet test --project apps/chroma-sort/test/ChromaSort.Core.Tests/ChromaSort.Core.Tests.csproj --configuration Release -f net11.0
+      run: dotnet test --project apps/chroma-sort/test/ChromaSort.Core.Tests/ChromaSort.Core.Tests.csproj --configuration Release -f net11.0 --results-directory TestResults --report-trx --coverage --coverage-output-format cobertura
 
     - name: Test ChromaSort.ViewModels
-      run: dotnet test --project apps/chroma-sort/test/ChromaSort.ViewModels.Tests/ChromaSort.ViewModels.Tests.csproj --configuration Release -f net11.0
+      run: dotnet test --project apps/chroma-sort/test/ChromaSort.ViewModels.Tests/ChromaSort.ViewModels.Tests.csproj --configuration Release -f net11.0 --results-directory TestResults --report-trx --coverage --coverage-output-format cobertura
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: test-results-chroma-sort
+        path: 'TestResults/*.trx'
+
+    - name: Upload coverage results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: coverage-results-chroma-sort
+        path: 'TestResults/*.cobertura.xml'
 
   chroma-sort-ios-simulator:
     needs: changes

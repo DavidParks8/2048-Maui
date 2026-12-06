@@ -9,68 +9,74 @@ public sealed partial class TubeViewModel : ObservableObject
 
     public int DisplayNumber => Index + 1;
 
-    [ObservableProperty]
-    private Tube _state;
+    public Tube State { get; private set; }
 
-    [ObservableProperty]
-    private bool _isSelected;
+    public bool IsSelected { get; private set; }
 
-    [ObservableProperty]
-    private bool _isComplete;
+    public bool IsComplete { get; private set; }
 
-    [ObservableProperty]
-    private bool _isHintSource;
+    public bool IsHintSource { get; private set; }
 
-    [ObservableProperty]
-    private bool _isHintDestination;
+    public bool IsHintDestination { get; private set; }
 
-    [ObservableProperty]
-    private bool _isValidTarget;
+    public bool IsValidTarget { get; private set; }
 
-    [ObservableProperty]
-    private string _semanticDescription = string.Empty;
+    public string SemanticDescription { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private string _semanticHint = string.Empty;
+    public string SemanticHint { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private int _visualVersion;
+    /// <summary>
+    /// Raised once after a complete presentation batch update so UI views repaint
+    /// at most once per user interaction instead of once per property.
+    /// </summary>
+    public event EventHandler<bool>? PresentationUpdated;
 
     public TubeViewModel(int index, Tube initialState)
     {
         Index = index;
-        _state = initialState;
-        _isComplete = initialState.IsComplete;
+        State = initialState;
+        IsComplete = initialState.IsComplete;
     }
 
-    public void TouchVisual() => VisualVersion++;
-}
+    internal void ApplyPresentation(
+        Tube state,
+        bool isSelected,
+        bool isHintSource,
+        bool isHintDestination,
+        bool isValidTarget,
+        string semanticDescription,
+        string semanticHint,
+        bool forceVisualRefresh = false
+    )
+    {
+        bool selectionChanged = IsSelected != isSelected;
+        bool isComplete = state.IsComplete;
 
-public sealed class BarMoveAnimationEventArgs(
-    int fromTube,
-    int toTube,
-    byte color,
-    int count,
-    int fromStartSlot,
-    int toStartSlot,
-    bool isUndo,
-    bool destinationCompleted,
-    bool isLevelWon
-) : EventArgs
-{
-    public int FromTube { get; } = fromTube;
-    public int ToTube { get; } = toTube;
-    public byte Color { get; } = color;
-    public int Count { get; } = count;
-    public int FromStartSlot { get; } = fromStartSlot;
-    public int ToStartSlot { get; } = toStartSlot;
-    public bool IsUndo { get; } = isUndo;
-    public bool DestinationCompleted { get; } = destinationCompleted;
-    public bool IsLevelWon { get; } = isLevelWon;
-}
+        bool visualChanged =
+            forceVisualRefresh
+            || State != state
+            || selectionChanged
+            || IsComplete != isComplete
+            || IsHintSource != isHintSource
+            || IsHintDestination != isHintDestination
+            || IsValidTarget != isValidTarget
+            || !string.Equals(SemanticDescription, semanticDescription, StringComparison.Ordinal)
+            || !string.Equals(SemanticHint, semanticHint, StringComparison.Ordinal);
 
-public sealed class InvalidMoveEventArgs(int tubeIndex, MoveFailureReason reason) : EventArgs
-{
-    public int TubeIndex { get; } = tubeIndex;
-    public MoveFailureReason Reason { get; } = reason;
+        if (!visualChanged)
+        {
+            return;
+        }
+
+        State = state;
+        IsSelected = isSelected;
+        IsComplete = isComplete;
+        IsHintSource = isHintSource;
+        IsHintDestination = isHintDestination;
+        IsValidTarget = isValidTarget;
+        SemanticDescription = semanticDescription;
+        SemanticHint = semanticHint;
+
+        PresentationUpdated?.Invoke(this, selectionChanged);
+    }
 }

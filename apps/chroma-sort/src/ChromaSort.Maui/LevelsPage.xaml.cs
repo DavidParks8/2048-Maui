@@ -11,7 +11,6 @@ public partial class LevelsPage : ContentPage
         InitializeComponent();
         _viewModel = viewModel;
         BindingContext = viewModel;
-        SizeChanged += OnPageSizeChanged;
     }
 
     protected override void OnAppearing()
@@ -21,9 +20,10 @@ public partial class LevelsPage : ContentPage
         UpdateSpanForWidth(Width);
     }
 
-    private void OnPageSizeChanged(object? sender, EventArgs e)
+    protected override void OnSizeAllocated(double width, double height)
     {
-        UpdateSpanForWidth(Width);
+        base.OnSizeAllocated(width, height);
+        UpdateSpanForWidth(width);
     }
 
     private void UpdateSpanForWidth(double width)

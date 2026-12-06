@@ -1,3 +1,4 @@
+#if IOS || MACCATALYST
 using CoreGraphics;
 using UIKit;
 
@@ -5,10 +6,19 @@ namespace ChromaSort.Maui.Services;
 
 public static partial class PlatformToolbarIcons
 {
-    public static partial ImageSource? CreateSettingsIcon(bool isDark) =>
-        FromSystemSymbol("gearshape", isDark);
+    private static byte[]? _lightSettingsPng;
+    private static byte[]? _darkSettingsPng;
 
-    private static ImageSource? FromSystemSymbol(string symbolName, bool isDark)
+    public static partial ImageSource? CreateSettingsIcon(bool isDark)
+    {
+        byte[]? png = isDark
+            ? (_darkSettingsPng ??= RenderSystemSymbolPng("gearshape", isDark: true))
+            : (_lightSettingsPng ??= RenderSystemSymbolPng("gearshape", isDark: false));
+
+        return png is not null ? ImageSource.FromStream(() => new MemoryStream(png)) : null;
+    }
+
+    private static byte[]? RenderSystemSymbolPng(string symbolName, bool isDark)
     {
         using UIImageSymbolConfiguration config = UIImageSymbolConfiguration.Create(
             pointSize: 17,
@@ -21,10 +31,10 @@ public static partial class PlatformToolbarIcons
         }
 
         using UIImage template = raw.ImageWithRenderingMode(UIImageRenderingMode.AlwaysTemplate);
-        UIGraphicsImageRendererFormat format = UIGraphicsImageRendererFormat.DefaultFormat;
+        using UIGraphicsImageRendererFormat format = UIGraphicsImageRendererFormat.DefaultFormat;
         format.Opaque = false;
 
-        UIGraphicsImageRenderer renderer = new(template.Size, format);
+        using UIGraphicsImageRenderer renderer = new(template.Size, format);
         using UIImage tinted = renderer.CreateImage(_ =>
         {
             (isDark ? UIColor.White : UIColor.Black).SetColor();
@@ -32,12 +42,7 @@ public static partial class PlatformToolbarIcons
         });
 
         using Foundation.NSData? data = tinted.AsPNG();
-        if (data is null)
-        {
-            return null;
-        }
-
-        byte[] bytes = data.ToArray();
-        return ImageSource.FromStream(() => new MemoryStream(bytes));
+        return data?.ToArray();
     }
 }
+#endif

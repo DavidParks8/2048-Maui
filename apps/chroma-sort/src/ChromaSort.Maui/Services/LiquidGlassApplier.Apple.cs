@@ -13,14 +13,16 @@ namespace ChromaSort.Maui.Services;
 internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibilitySettings)
 {
     private readonly ConditionalWeakTable<UIView, GlassState> _states = [];
+    private readonly HashSet<UIView> _applying = [];
 
     private sealed class GlassState(UIVisualEffectView effectView)
     {
         public UIVisualEffectView EffectView { get; } = effectView;
         public LiquidGlassEffectType LastType { get; set; }
         public bool LastInteractive { get; set; }
-        public UIColor? LastTint { get; set; }
-        public bool SizeSubscribed { get; set; }
+        public Color? LastTintColor { get; set; }
+        public nfloat LastAppliedRadius { get; set; }
+        public VisualElement? SubscribedElement { get; set; }
     }
 
     public void Apply(IViewHandler handler, IView view)
@@ -30,6 +32,23 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             return;
         }
 
+        if (!_applying.Add(root))
+        {
+            return;
+        }
+
+        try
+        {
+            ApplyCore(root, view, bindable);
+        }
+        finally
+        {
+            _applying.Remove(root);
+        }
+    }
+
+    private void ApplyCore(UIView root, IView view, BindableObject bindable)
+    {
         LiquidGlassEffectType effectType = LiquidGlass.GetEffectType(bindable);
         if (effectType == LiquidGlassEffectType.None)
         {
@@ -44,12 +63,9 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         bool enableShadow = LiquidGlass.GetEnableShadowEffect(bindable);
         root.ClipsToBounds = !enableShadow;
 
-        if (view is VisualElement ve)
+        if (view is VisualElement ve && ve.Background is not null)
         {
-            if (ve.Background is not null)
-            {
-                ve.Background = null;
-            }
+            ve.Background = null;
         }
 
         if (view is Border border)
@@ -58,17 +74,19 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         }
 
         bool isInteractive = LiquidGlass.GetIsInteractive(bindable);
-        UIColor tint = ResolveTintColor(bindable);
+        Color? tintColor = LiquidGlass.GetTintColor(bindable);
         bool reduceMotion = accessibilitySettings.ShouldReduceMotion();
 
-        GlassState state = EnsureEffect(root, effectType, isInteractive, tint);
-        if (view is VisualElement element && !state.SizeSubscribed)
+        GlassState state = EnsureEffect(root, effectType, isInteractive, tintColor);
+        if (view is VisualElement element && !ReferenceEquals(state.SubscribedElement, element))
         {
-            state.SizeSubscribed = true;
+            UnsubscribeElement(state);
+            state.SubscribedElement = element;
             element.SizeChanged += OnHostSizeChanged;
+            element.HandlerChanging += OnHostHandlerChanging;
         }
 
-        UpdateCornerRadius(root, view, state.EffectView, reduceMotion, enableShadow);
+        UpdateCornerRadius(root, view, state, reduceMotion, enableShadow);
         UpdateShadow(root, view, enableShadow);
 
         // Suppress cross-platform fallback border stroke when Liquid Glass provides the native rim.
@@ -84,11 +102,31 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         }
     }
 
+    private void OnHostHandlerChanging(object? sender, HandlerChangingEventArgs e)
+    {
+        if (e.NewHandler is null && e.OldHandler?.PlatformView is UIView root)
+        {
+            Remove(root);
+        }
+    }
+
+    private void UnsubscribeElement(GlassState state)
+    {
+        if (state.SubscribedElement is null)
+        {
+            return;
+        }
+
+        state.SubscribedElement.SizeChanged -= OnHostSizeChanged;
+        state.SubscribedElement.HandlerChanging -= OnHostHandlerChanging;
+        state.SubscribedElement = null;
+    }
+
     private GlassState EnsureEffect(
         UIView root,
         LiquidGlassEffectType effectType,
         bool isInteractive,
-        UIColor tint
+        Color? tintColor
     )
     {
         if (_states.TryGetValue(root, out GlassState? existing))
@@ -96,19 +134,25 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             if (
                 existing.LastType != effectType
                 || existing.LastInteractive != isInteractive
-                || !Equals(existing.LastTint, tint)
+                || !Equals(existing.LastTintColor, tintColor)
             )
             {
-                existing.EffectView.Effect = CreateEffect(effectType, isInteractive, tint);
+                existing.EffectView.Effect = CreateEffect(
+                    effectType,
+                    isInteractive,
+                    ToPlatformTint(tintColor)
+                );
                 existing.LastType = effectType;
                 existing.LastInteractive = isInteractive;
-                existing.LastTint = tint;
+                existing.LastTintColor = tintColor;
             }
 
             return existing;
         }
 
-        UIVisualEffectView effectView = new(CreateEffect(effectType, isInteractive, tint))
+        UIVisualEffectView effectView = new(
+            CreateEffect(effectType, isInteractive, ToPlatformTint(tintColor))
+        )
         {
             TranslatesAutoresizingMaskIntoConstraints = false,
             UserInteractionEnabled = false,
@@ -127,7 +171,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         {
             LastType = effectType,
             LastInteractive = isInteractive,
-            LastTint = tint,
+            LastTintColor = tintColor,
         };
         _states.Add(root, state);
         return state;
@@ -139,6 +183,8 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         {
             return;
         }
+
+        UnsubscribeElement(state);
 
         state.EffectView.RemoveFromSuperview();
         state.EffectView.Dispose();
@@ -170,16 +216,13 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         return UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemMaterial);
     }
 
-    private static UIColor ResolveTintColor(BindableObject bindable)
-    {
-        Color? tint = LiquidGlass.GetTintColor(bindable);
-        return tint is not null ? tint.ToPlatform() : UIColor.Clear;
-    }
+    private static UIColor ToPlatformTint(Color? tint) =>
+        tint is not null ? tint.ToPlatform() : UIColor.Clear;
 
     private static void UpdateCornerRadius(
         UIView root,
         IView view,
-        UIVisualEffectView effectView,
+        GlassState state,
         bool reduceMotion,
         bool enableShadow
     )
@@ -198,10 +241,13 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             r = (nfloat)Math.Min(radius, max);
         }
 
+        bool animate = !reduceMotion && state.LastAppliedRadius > 0 && state.LastAppliedRadius != r;
+        state.LastAppliedRadius = r;
+
         void ApplyRadius()
         {
-            effectView.Layer.CornerRadius = r;
-            effectView.Layer.CornerCurve = CACornerCurve.Continuous;
+            state.EffectView.Layer.CornerRadius = r;
+            state.EffectView.Layer.CornerCurve = CACornerCurve.Continuous;
             root.Layer.CornerRadius = r;
             root.Layer.CornerCurve = CACornerCurve.Continuous;
             root.Layer.MasksToBounds = !enableShadow;
@@ -214,7 +260,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             }
         }
 
-        if (reduceMotion)
+        if (!animate)
         {
             ApplyRadius();
         }
@@ -287,6 +333,19 @@ internal sealed class LiquidGlassInitializer(LiquidGlassApplier applier) : IMaui
         BorderHandler.Mapper.AppendToMapping(
             LiquidGlass.MappingName,
             (handler, view) => applier.Apply(handler, view)
+        );
+        BorderHandler.Mapper.AppendToMapping(
+            nameof(IView.Background),
+            (handler, view) =>
+            {
+                if (
+                    view is BindableObject b
+                    && LiquidGlass.GetEffectType(b) != LiquidGlassEffectType.None
+                )
+                {
+                    applier.Apply(handler, view);
+                }
+            }
         );
         ContentViewHandler.Mapper.AppendToMapping(
             LiquidGlass.MappingName,

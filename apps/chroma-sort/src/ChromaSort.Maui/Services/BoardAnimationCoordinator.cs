@@ -15,10 +15,14 @@ public sealed class BoardAnimationCoordinator
     private const string FlightAnimationName = "ChromaBarFlight";
     private const string BurstAnimationName = "ChromaTubeBurst";
     private const string ConfettiAnimationName = "ChromaWinConfetti";
+    private const string WaveAnimationName = "ChromaWinWave";
     private const string ShakeAnimationName = "ChromaInvalidShake";
 
     private readonly GraphicsView _overlayView;
     private readonly BoardOverlayDrawable _drawable;
+    private readonly RectF[] _flightStarts = new RectF[BoardOverlayDrawable.MaxFlyingBars];
+    private readonly RectF[] _flightEnds = new RectF[BoardOverlayDrawable.MaxFlyingBars];
+    private readonly float[] _flightPeaks = new float[BoardOverlayDrawable.MaxFlyingBars];
 
     private TubeView? _activeDestinationTube;
     private int _flightRevision;
@@ -52,6 +56,7 @@ public sealed class BoardAnimationCoordinator
         CancelFlightAndSnap();
         _confettiRevision++;
         _overlayView.AbortAnimation(ConfettiAnimationName);
+        _overlayView.AbortAnimation(WaveAnimationName);
         _drawable.ClearAll();
 
         for (int i = 0; i < tubes.Count; i++)
@@ -113,12 +118,8 @@ public sealed class BoardAnimationCoordinator
         int revision = ++_flightRevision;
         int barCount = Math.Min(e.Count, BoardOverlayDrawable.MaxFlyingBars);
 
-        // Pre-compute start and destination rectangles in BoardGrid/Overlay coordinate space.
-        // Top-most bar of the moved run flies first so bars cascade naturally!
-        Span<RectF> startRects = stackalloc RectF[BoardOverlayDrawable.MaxFlyingBars];
-        Span<RectF> endRects = stackalloc RectF[BoardOverlayDrawable.MaxFlyingBars];
-        Span<float> arcPeakYs = stackalloc float[BoardOverlayDrawable.MaxFlyingBars];
-
+        // Pre-compute start and destination rectangles in BoardContainer/Overlay coordinate space.
+        // Top-most bar of the moved run flies first so bars cascade naturally.
         for (int i = 0; i < barCount; i++)
         {
             int sourceSlot = e.FromStartSlot + (barCount - 1 - i);
@@ -148,17 +149,13 @@ public sealed class BoardAnimationCoordinator
                 localEnd.Height
             );
 
-            startRects[i] = start;
-            endRects[i] = end;
+            _flightStarts[i] = start;
+            _flightEnds[i] = end;
 
             float highestTop = MathF.Min((float)fromView.Y, (float)toView.Y);
             float liftHeight = MathF.Max(22f, start.Height * 0.9f);
-            arcPeakYs[i] = MathF.Max(4f, highestTop - liftHeight);
+            _flightPeaks[i] = MathF.Max(4f, highestTop - liftHeight);
         }
-
-        RectF[] starts = startRects[..barCount].ToArray();
-        RectF[] ends = endRects[..barCount].ToArray();
-        float[] peaks = arcPeakYs[..barCount].ToArray();
 
         _activeDestinationTube = toView;
         toView.SetHiddenTopBarsCount(barCount);
@@ -166,7 +163,7 @@ public sealed class BoardAnimationCoordinator
         const double perBarDurationMs = 230;
         const double staggerMs = 42;
         double totalDurationMs = perBarDurationMs + ((barCount - 1) * staggerMs);
-        float tiltDirection = ends[0].Center.X >= starts[0].Center.X ? 1f : -1f;
+        float tiltDirection = _flightEnds[0].Center.X >= _flightStarts[0].Center.X ? 1f : -1f;
 
         Animation flight = new(
             progress =>
@@ -189,7 +186,7 @@ public sealed class BoardAnimationCoordinator
                         {
                             Active = true,
                             ColorId = e.Color,
-                            CurrentRect = starts[i],
+                            CurrentRect = _flightStarts[i],
                             RotationDegrees = 0f,
                             Opacity = 1f,
                         };
@@ -207,14 +204,18 @@ public sealed class BoardAnimationCoordinator
                     float t = (float)EaseInOutCubic(localT);
                     float inv = 1f - t;
 
+                    RectF startRect = _flightStarts[i];
+                    RectF endRect = _flightEnds[i];
+                    float peakY = _flightPeaks[i];
+
                     // Quadratic Bezier arc from source slot -> lifted midpoint -> destination slot.
-                    float midX = (starts[i].X + ends[i].X) * 0.5f;
+                    float midX = (startRect.X + endRect.X) * 0.5f;
                     float x =
-                        (inv * inv * starts[i].X) + (2f * inv * t * midX) + (t * t * ends[i].X);
+                        (inv * inv * startRect.X) + (2f * inv * t * midX) + (t * t * endRect.X);
                     float y =
-                        (inv * inv * starts[i].Y) + (2f * inv * t * peaks[i]) + (t * t * ends[i].Y);
-                    float w = starts[i].Width + ((ends[i].Width - starts[i].Width) * t);
-                    float h = starts[i].Height + ((ends[i].Height - starts[i].Height) * t);
+                        (inv * inv * startRect.Y) + (2f * inv * t * peakY) + (t * t * endRect.Y);
+                    float w = startRect.Width + ((endRect.Width - startRect.Width) * t);
+                    float h = startRect.Height + ((endRect.Height - startRect.Height) * t);
 
                     // Subtle aerodynamic tilt mid-arc that flattens on landing.
                     float tilt = MathF.Sin(t * MathF.PI) * 5.5f * tiltDirection;
@@ -346,20 +347,51 @@ public sealed class BoardAnimationCoordinator
     {
         int revision = ++_confettiRevision;
         _overlayView.AbortAnimation(ConfettiAnimationName);
+        _overlayView.AbortAnimation(WaveAnimationName);
 
-        // Staggered wave across completed tubes.
-        int waveStep = 0;
+        // Deterministic single-timeline staggered wave across completed tubes (no fire-and-forget tasks).
+        int completedCount = 0;
         for (int i = 0; i < tubes.Count; i++)
         {
-            TubeView tube = tubes[i];
-            if (!tube.IsComplete)
+            if (tubes[i].IsComplete)
             {
-                continue;
+                completedCount++;
+            }
+        }
+
+        if (completedCount > 0)
+        {
+            const double popDurationMs = 240;
+            const double stepDelayMs = 32;
+            double totalWaveMs = popDurationMs + ((completedCount - 1) * stepDelayMs);
+            Animation wave = new();
+            int step = 0;
+
+            for (int i = 0; i < tubes.Count; i++)
+            {
+                TubeView tube = tubes[i];
+                if (!tube.IsComplete)
+                {
+                    continue;
+                }
+
+                double start = (step * stepDelayMs) / totalWaveMs;
+                double mid = ((step * stepDelayMs) + (popDurationMs * 0.45)) / totalWaveMs;
+                double end = Math.Min(1.0, ((step * stepDelayMs) + popDurationMs) / totalWaveMs);
+                wave.Add(
+                    start,
+                    mid,
+                    new Animation(v => tube.Scale = v, 1.0, 1.07, Easing.CubicOut)
+                );
+                wave.Add(
+                    mid,
+                    end,
+                    new Animation(v => tube.Scale = v, 1.07, 1.0, Easing.CubicInOut)
+                );
+                step++;
             }
 
-            int delayMs = waveStep * 32;
-            waveStep++;
-            _ = PopDelayedAsync(tube, delayMs, revision);
+            wave.Commit(_overlayView, WaveAnimationName, length: (uint)totalWaveMs);
         }
 
         // Seed deterministic bar-shaped confetti burst from board center in active palette colors.
@@ -455,19 +487,6 @@ public sealed class BoardAnimationCoordinator
                 }
             }
         );
-    }
-
-    private async Task PopDelayedAsync(TubeView tube, int delayMs, int revision)
-    {
-        if (delayMs > 0)
-        {
-            await Task.Delay(delayMs);
-        }
-
-        if (revision == _confettiRevision)
-        {
-            tube.PlayCompletionPop(reduceMotion: false);
-        }
     }
 
     private static double EaseInOutCubic(double t) =>

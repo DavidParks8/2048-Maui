@@ -69,11 +69,13 @@
                 HorizontalTextAlignment="End"
                 FontSize="16"
                 MinimumHeightRequest="44"
+                SemanticProperties.Description="{x:Static strings:AppStrings.ColorPaletteLabel}"
               />
             </Grid>
 
             <BoxView
               HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
               Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
             />
 
@@ -99,6 +101,7 @@
 
             <BoxView
               HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
               Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
             />
 
@@ -118,11 +121,13 @@
                 HorizontalTextAlignment="End"
                 FontSize="16"
                 MinimumHeightRequest="44"
+                SemanticProperties.Description="{x:Static strings:AppStrings.BarLabelsLabel}"
               />
             </Grid>
 
             <BoxView
               HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
               Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
             />
 
@@ -197,6 +202,7 @@
 
             <BoxView
               HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
               Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
             />
 
@@ -253,6 +259,7 @@
               HorizontalTextAlignment="End"
               FontSize="16"
               MinimumHeightRequest="44"
+              SemanticProperties.Description="{x:Static strings:AppStrings.ThemeLabel}"
             />
           </Grid>
         </Border>

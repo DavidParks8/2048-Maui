@@ -12,7 +12,7 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
 
     public uint Packed { get; }
 
-    public Tube(uint packed)
+    internal Tube(uint packed)
     {
         Packed = packed;
     }
@@ -52,13 +52,25 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
         get
         {
             if (Packed == 0)
+            {
                 return 0;
+            }
+
             if ((Packed & 0xFF00_0000u) != 0)
+            {
                 return 4;
+            }
+
             if ((Packed & 0x00FF_0000u) != 0)
+            {
                 return 3;
+            }
+
             if ((Packed & 0x0000_FF00u) != 0)
+            {
                 return 2;
+            }
+
             return 1;
         }
     }
@@ -103,7 +115,9 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
         {
             int count = Count;
             if (count == 0)
+            {
                 return 0;
+            }
 
             uint topEncoded = (Packed >> ((count - 1) * 8)) & 0xFFu;
             int run = 1;
@@ -173,33 +187,10 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
             0 => 0x0000_0000u,
             1 => 0x0000_00FFu,
             2 => 0x0000_FFFFu,
-            3 => 0x00FF_FFFFu,
-            _ => 0xFFFF_FFFFu,
+            _ => 0x00FF_FFFFu,
         };
 
         return new Tube(Packed & mask);
-    }
-
-    public static bool IsValidPacked(uint packed, int maxColorCount = MaxColorCount)
-    {
-        bool seenEmpty = false;
-        for (int i = 0; i < Capacity; i++)
-        {
-            uint encoded = (packed >> (i * 8)) & 0xFFu;
-            if (encoded == 0)
-            {
-                seenEmpty = true;
-            }
-            else
-            {
-                if (seenEmpty)
-                    return false;
-                if (encoded > (uint)maxColorCount)
-                    return false;
-            }
-        }
-
-        return true;
     }
 
     public bool Equals(Tube other) => Packed == other.Packed;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using ChromaSort.Core;
 
@@ -6,6 +7,72 @@ namespace ChromaSort.Core.Tests;
 [TestClass]
 public sealed class TubeAndEngineTests
 {
+    [TestMethod]
+    public void Tube_FromColorsOperationsAndEquality_EnforcesCapacityColorBoundsAndPacking()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Tube.FromColors([0, 1, 2, 3, 4]));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            Tube.FromColors([Tube.MaxColorCount])
+        );
+
+        Tube empty = Tube.Empty;
+        Assert.AreEqual(0, empty.Count);
+        Assert.IsTrue(empty.IsEmpty);
+        Assert.IsFalse(empty.IsFull);
+        Assert.IsFalse(empty.IsMonochrome);
+        Assert.AreEqual(0, empty.TopRunLength);
+        Assert.IsTrue(empty.CanAccept(0));
+        Assert.ThrowsExactly<InvalidOperationException>(() => _ = empty.TopColor);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = empty[0]);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => empty.Pop(1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => empty.Push(Tube.MaxColorCount, 1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => empty.Push(0, 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => empty.Push(0, 5));
+
+        Tube one = empty.Push(2, 1);
+        Assert.AreEqual(1, one.Count);
+        Assert.AreEqual((byte)2, one[0]);
+        Assert.IsTrue(one.IsMonochrome);
+        Assert.IsTrue(one.CanAccept(2));
+        Assert.IsFalse(one.CanAccept(3));
+
+        Tube two = one.Push(2, 1);
+        Assert.AreEqual(2, two.Count);
+        Tube three = two.Push(4, 1);
+        Assert.AreEqual(3, three.Count);
+        Assert.IsFalse(three.IsMonochrome);
+        Tube four = three.Push(4, 1);
+        Assert.AreEqual(4, four.Count);
+        Assert.IsTrue(four.IsFull);
+        Assert.IsFalse(four.CanAccept(4));
+
+        Assert.AreEqual(three, four.Pop(1));
+        Assert.AreEqual(two, four.Pop(2));
+        Assert.AreEqual(one, four.Pop(3));
+        Assert.AreEqual(empty, four.Pop(4));
+
+        Tube duplicate = Tube.FromColors([2, 2, 4, 4]);
+        Assert.IsTrue(four == duplicate);
+        Assert.IsFalse(four != duplicate);
+        Assert.IsTrue(four.Equals((object)duplicate));
+        Assert.IsFalse(four.Equals("not a tube"));
+        Assert.AreEqual(four.GetHashCode(), duplicate.GetHashCode());
+        Assert.AreEqual(0, four.CompareTo(duplicate));
+        Assert.IsGreaterThan(0, four.CompareTo(empty));
+    }
+
+    [TestMethod]
+    public void Constructor_NullOrEmptyTubes_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new ChromaSortGameEngine(null!));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new ChromaSortGameEngine(new LevelDefinition(1, 0, ImmutableArray<Tube>.Empty))
+        );
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new ChromaSortGameEngine(new LevelDefinition(1, 0, default))
+        );
+    }
+
     [TestMethod]
     public void TryMove_ContiguousMatchingTopRun_MovesAllBarsThatFit()
     {
@@ -34,6 +101,8 @@ public sealed class TubeAndEngineTests
         Assert.IsFalse(result.IsLevelWon);
         Assert.AreEqual(2, engine.GetTube(0).Count);
         Assert.IsTrue(engine.GetTube(1).IsComplete);
+        Assert.HasCount(1, engine.MoveHistory);
+        Assert.AreEqual(4, engine.Tubes.Length);
     }
 
     [TestMethod]
@@ -45,6 +114,8 @@ public sealed class TubeAndEngineTests
             InitialTubes: [Tube.FromColors([1, 0, 0, 0]), Tube.FromColors([0, 1, 1, 1]), Tube.Empty]
         );
         ChromaSortGameEngine engine = new(level);
+
+        Assert.IsFalse(engine.TryUndo(out _));
 
         MoveResult move = engine.TryMove(0, 2);
 
@@ -86,6 +157,7 @@ public sealed class TubeAndEngineTests
         Assert.AreEqual(MoveFailureReason.ColorMismatch, engine.TryMove(0, 1).FailureReason);
         Assert.AreEqual(MoveFailureReason.DestinationFull, engine.TryMove(1, 2).FailureReason);
         Assert.AreEqual(MoveFailureReason.InvalidIndex, engine.TryMove(-1, 0).FailureReason);
+        Assert.AreEqual(MoveFailureReason.InvalidIndex, engine.TryMove(0, 99).FailureReason);
     }
 
     [TestMethod]
@@ -123,24 +195,46 @@ public sealed class TubeAndEngineTests
     }
 
     [TestMethod]
-    public void HasAnyProductiveMove_DeadlockedBoard_ReturnsFalseAndSolverProvesUnsolvable()
+    public void HasAnyProductiveMove_CoversDeadlockMonochromeOnlyAndProductiveBranches()
     {
-        // All tubes full, different top colors — zero legal moves.
-        LevelDefinition level = new(
-            Seed: 1,
-            ColorCount: 2,
-            InitialTubes: [Tube.FromColors([0, 1, 0, 1]), Tube.FromColors([1, 0, 1, 0])]
+        // All tubes full, different top colors -> zero legal moves.
+        ChromaSortGameEngine deadlocked = new(
+            new LevelDefinition(
+                1,
+                2,
+                [Tube.FromColors([0, 1, 0, 1]), Tube.FromColors([1, 0, 1, 0])]
+            )
         );
-        ChromaSortGameEngine engine = new(level);
-
-        Assert.IsFalse(engine.HasAnyProductiveMove());
-        SolverResult hint = engine.FindHint();
+        Assert.IsFalse(deadlocked.HasAnyProductiveMove());
+        SolverResult hint = deadlocked.FindHint();
         Assert.AreEqual(SolverStatus.Unsolvable, hint.Status);
         Assert.IsNull(hint.FirstMove);
+
+        // Monochrome tube + empty tube only -> pointless move is excluded.
+        ChromaSortGameEngine onlyPointless = new(
+            new LevelDefinition(
+                1,
+                2,
+                [Tube.FromColors([0, 0, 0, 0]), Tube.FromColors([1, 1]), Tube.Empty]
+            )
+        );
+        Assert.IsFalse(onlyPointless.HasAnyProductiveMove());
+
+        // Mixed tube + empty tube -> productive.
+        ChromaSortGameEngine mixedWithEmpty = new(
+            new LevelDefinition(1, 2, [Tube.FromColors([0, 1]), Tube.Empty])
+        );
+        Assert.IsTrue(mixedWithEmpty.HasAnyProductiveMove());
+
+        // Matching non-full tubes -> productive.
+        ChromaSortGameEngine matchingTop = new(
+            new LevelDefinition(1, 2, [Tube.FromColors([0, 1]), Tube.FromColors([1, 1])])
+        );
+        Assert.IsTrue(matchingTop.HasAnyProductiveMove());
     }
 
     [TestMethod]
-    public void CreateSaveDtoAndTryRestore_RoundTripsBoardAndUndoHistoryViaSourceGenJson()
+    public void CreateSaveDtoAndTryRestore_HandlesValidNullInvalidAndCompletedSeedsJson()
     {
         ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(12);
         SolverResult hint = engine.FindHint();
@@ -166,5 +260,43 @@ public sealed class TubeAndEngineTests
         {
             Assert.AreEqual(engine.GetTube(i), restored.GetTube(i));
         }
+
+        // Invalid DTOs return null or reset cleanly without throwing.
+        Assert.IsNull(ChromaSortGameEngine.TryRestore(null));
+        Assert.IsNull(ChromaSortGameEngine.TryRestore(new GameSaveDto(0, [])));
+        Assert.IsNull(
+            ChromaSortGameEngine.TryRestore(new GameSaveDto(LevelGenerator.MaxSeed + 1, []))
+        );
+
+        ChromaSortGameEngine? nullMoves = ChromaSortGameEngine.TryRestore(
+            new GameSaveDto(1, null!)
+        );
+        Assert.IsNotNull(nullMoves);
+        Assert.AreEqual(0, nullMoves.MoveCount);
+
+        ChromaSortGameEngine? invalidMove = ChromaSortGameEngine.TryRestore(
+            new GameSaveDto(1, [new MoveDto(0, 0)])
+        );
+        Assert.IsNotNull(invalidMove);
+        Assert.AreEqual(0, invalidMove.MoveCount);
+
+        ChromaSortGameEngine? nullMoveItem = ChromaSortGameEngine.TryRestore(
+            new GameSaveDto(1, [null!])
+        );
+        Assert.IsNotNull(nullMoveItem);
+        Assert.AreEqual(0, nullMoveItem.MoveCount);
+
+        // CompletedSeedsDto round-trips cleanly via source-generated JSON context.
+        CompletedSeedsDto completed = new([1, 5, 42]);
+        string completedJson = JsonSerializer.Serialize(
+            completed,
+            ChromaSortJsonContext.Default.CompletedSeedsDto
+        );
+        CompletedSeedsDto? roundTripped = JsonSerializer.Deserialize(
+            completedJson,
+            ChromaSortJsonContext.Default.CompletedSeedsDto
+        );
+        Assert.IsNotNull(roundTripped);
+        CollectionAssert.AreEqual(completed.Seeds, roundTripped.Seeds);
     }
 }

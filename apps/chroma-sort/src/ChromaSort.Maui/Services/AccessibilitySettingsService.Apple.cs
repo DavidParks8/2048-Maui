@@ -1,3 +1,4 @@
+#if IOS || MACCATALYST
 using ChromaSort.ViewModels.Services;
 using Foundation;
 using UIKit;
@@ -13,42 +14,39 @@ public sealed class AccessibilitySettingsService : IAccessibilitySettingsService
 
     public AccessibilitySettingsService()
     {
-        _reduceMotionObserver = AddObserverBestEffort(
+        using NSString reduceMotionNotification = new(
             "UIAccessibilityReduceMotionStatusDidChangeNotification"
+        );
+        _reduceMotionObserver = NSNotificationCenter.DefaultCenter.AddObserver(
+            reduceMotionNotification,
+            _ => NotifyChangedOnMainThread()
         );
         _appDidBecomeActiveObserver = NSNotificationCenter.DefaultCenter.AddObserver(
             UIApplication.DidBecomeActiveNotification,
-            _ => AccessibilitySettingsChanged?.Invoke(this, EventArgs.Empty)
+            _ => NotifyChangedOnMainThread()
         );
     }
 
     public bool ShouldReduceMotion() => UIAccessibility.IsReduceMotionEnabled;
 
-    private NSObject? AddObserverBestEffort(string notificationName)
-    {
-        try
-        {
-            return NSNotificationCenter.DefaultCenter.AddObserver(
-                new NSString(notificationName),
-                _ => AccessibilitySettingsChanged?.Invoke(this, EventArgs.Empty)
-            );
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private void NotifyChangedOnMainThread() =>
+        MainThread.BeginInvokeOnMainThread(() =>
+            AccessibilitySettingsChanged?.Invoke(this, EventArgs.Empty)
+        );
 
     public void Dispose()
     {
         if (_reduceMotionObserver is not null)
         {
             NSNotificationCenter.DefaultCenter.RemoveObserver(_reduceMotionObserver);
+            _reduceMotionObserver.Dispose();
         }
 
         if (_appDidBecomeActiveObserver is not null)
         {
             NSNotificationCenter.DefaultCenter.RemoveObserver(_appDidBecomeActiveObserver);
+            _appDidBecomeActiveObserver.Dispose();
         }
     }
 }
+#endif

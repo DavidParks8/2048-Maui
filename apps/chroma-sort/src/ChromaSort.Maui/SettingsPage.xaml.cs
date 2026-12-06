@@ -68,6 +68,7 @@ public partial class SettingsPage : ContentPage
 
     private void OnUnloaded(object? sender, EventArgs e)
     {
+        Unloaded -= OnUnloaded;
         _viewModel.Dispose();
     }
 

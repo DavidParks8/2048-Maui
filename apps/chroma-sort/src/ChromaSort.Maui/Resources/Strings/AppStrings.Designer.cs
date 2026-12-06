@@ -36,7 +36,6 @@ public static class AppStrings
     }
 
     public static string AppTitle => Get(nameof(AppTitle));
-    public static string LevelsButton => Get(nameof(LevelsButton));
     public static string LevelsButtonHint => Get(nameof(LevelsButtonHint));
     public static string SettingsButton => Get(nameof(SettingsButton));
     public static string SettingsButtonHint => Get(nameof(SettingsButtonHint));

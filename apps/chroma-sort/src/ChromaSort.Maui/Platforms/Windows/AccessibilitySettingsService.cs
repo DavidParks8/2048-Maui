@@ -27,7 +27,9 @@ public sealed class AccessibilitySettingsService : IAccessibilitySettingsService
     }
 
     private void OnChanged(UISettings sender, object args) =>
-        AccessibilitySettingsChanged?.Invoke(this, EventArgs.Empty);
+        MainThread.BeginInvokeOnMainThread(() =>
+            AccessibilitySettingsChanged?.Invoke(this, EventArgs.Empty)
+        );
 
     public void Dispose() => _uiSettings.AnimationsEnabledChanged -= OnChanged;
 }

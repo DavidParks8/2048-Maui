@@ -14,7 +14,6 @@
   </resheader>
 
   <data name="AppTitle" xml:space="preserve"><value>ChromaSort</value></data>
-  <data name="LevelsButton" xml:space="preserve"><value>Levels</value></data>
   <data name="LevelsButtonHint" xml:space="preserve"><value>Choose a level or enter a numeric seed</value></data>
   <data name="SettingsButton" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsButtonHint" xml:space="preserve"><value>Adjust accessibility, palettes, and feedback</value></data>

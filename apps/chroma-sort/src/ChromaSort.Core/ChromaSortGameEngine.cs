@@ -6,6 +6,8 @@ namespace ChromaSort.Core;
 /// </summary>
 public sealed class ChromaSortGameEngine
 {
+    public const int MaxPersistedMoves = 10_000;
+
     private readonly Tube[] _initialTubes;
     private readonly Tube[] _tubes;
     private readonly List<MoveRecord> _history = [];
@@ -29,15 +31,15 @@ public sealed class ChromaSortGameEngine
     public ChromaSortGameEngine(LevelDefinition level)
     {
         ArgumentNullException.ThrowIfNull(level);
-        if (level.InitialTubes.Length == 0)
+        if (level.InitialTubes.IsDefaultOrEmpty)
         {
             throw new ArgumentException("Level must have at least one tube.", nameof(level));
         }
 
         Seed = level.Seed;
         ColorCount = level.ColorCount;
-        _initialTubes = (Tube[])level.InitialTubes.Clone();
-        _tubes = (Tube[])level.InitialTubes.Clone();
+        _initialTubes = [.. level.InitialTubes];
+        _tubes = [.. level.InitialTubes];
     }
 
     public static ChromaSortGameEngine FromSeed(long seed) => new(LevelGenerator.Generate(seed));
@@ -217,18 +219,16 @@ public sealed class ChromaSortGameEngine
         }
 
         ChromaSortGameEngine engine = FromSeed(dto.Seed);
-        if (dto.Moves is null)
+        if (dto.Moves is null || dto.Moves.Length > MaxPersistedMoves)
         {
             return engine;
         }
 
         for (int i = 0; i < dto.Moves.Length; i++)
         {
-            MoveDto move = dto.Moves[i];
-            MoveResult result = engine.TryMove(move.FromTube, move.ToTube);
-            if (!result.Succeeded)
+            MoveDto? move = dto.Moves[i];
+            if (move is null || !engine.TryMove(move.FromTube, move.ToTube).Succeeded)
             {
-                // Truncate invalid/stale history cleanly and keep the valid prefix or reset.
                 engine.Reset();
                 return engine;
             }

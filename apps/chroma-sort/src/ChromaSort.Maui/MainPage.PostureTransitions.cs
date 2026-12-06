@@ -37,7 +37,7 @@ public partial class MainPage
         _pendingBoardPostureBounds = previous;
         _isBoardPostureTransitioning = true;
         BoardContainer.InputTransparent = true;
-        ActionsContainer.InputTransparent = true;
+        ActionsHost.InputTransparent = true;
         int revision = _boardPostureRevision;
         Dispatcher.Dispatch(() => StartBoardPostureTransition(revision));
     }
@@ -113,7 +113,7 @@ public partial class MainPage
         {
             _isBoardPostureTransitioning = false;
             BoardContainer.InputTransparent = false;
-            ActionsContainer.InputTransparent = false;
+            ActionsHost.InputTransparent = false;
         }
     }
 }

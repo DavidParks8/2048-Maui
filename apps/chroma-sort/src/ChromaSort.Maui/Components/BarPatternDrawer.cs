@@ -10,6 +10,9 @@ namespace ChromaSort.Maui.Components;
 /// </summary>
 public static class BarPatternDrawer
 {
+    private static readonly Color SpecularHighlight = Color.FromRgba(255, 255, 255, 36);
+    private static readonly Color LightModeHighContrastStroke = Color.FromArgb("#0F172A");
+
     public static void DrawBar(
         ICanvas canvas,
         RectF rect,
@@ -38,7 +41,7 @@ public static class BarPatternDrawer
         // Subtle top highlight for tactile bar depth (disabled in High Contrast for crispness).
         if (!settings.HighContrastBorders && settings.Palette != ColorPaletteKind.HighContrast)
         {
-            canvas.FillColor = Color.FromRgba(255, 255, 255, 36);
+            canvas.FillColor = SpecularHighlight;
             canvas.FillRoundedRectangle(
                 rect.X + 1f,
                 rect.Y + 1f,
@@ -52,9 +55,9 @@ public static class BarPatternDrawer
         if (settings.ShowPatterns)
         {
             canvas.SaveState();
-            PathF clipPath = new();
-            clipPath.AppendRoundedRectangle(rect, radius);
-            canvas.ClipPath(clipPath);
+            // Inset clip keeps stripes/checks cleanly inside the rounded bar corners without allocating PathF.
+            float clipInset = MathF.Min(2f, radius * 0.22f);
+            canvas.ClipRectangle(rect.Inflate(-clipInset, -clipInset));
             DrawPattern(canvas, rect, colorId % 12, colors.PatternInk);
             canvas.RestoreState();
         }
@@ -62,7 +65,7 @@ public static class BarPatternDrawer
         // Crisp high-contrast outline around each bar when enabled.
         if (settings.HighContrastBorders || settings.Palette == ColorPaletteKind.HighContrast)
         {
-            canvas.StrokeColor = isDarkTheme ? Colors.White : Color.FromArgb("#0F172A");
+            canvas.StrokeColor = isDarkTheme ? Colors.White : LightModeHighContrastStroke;
             canvas.StrokeSize = 2f;
             canvas.DrawRoundedRectangle(rect.Inflate(-0.75f, -0.75f), radius);
         }
@@ -196,42 +199,34 @@ public static class BarPatternDrawer
                 canvas.StrokeSize = 1.8f;
                 for (float cx = rect.Left + (step * 0.5f); cx < rect.Right; cx += step)
                 {
-                    PathF diamond = new();
-                    diamond.MoveTo(cx, cy - half);
-                    diamond.LineTo(cx + half, cy);
-                    diamond.LineTo(cx, cy + half);
-                    diamond.LineTo(cx - half, cy);
-                    diamond.Close();
-                    canvas.DrawPath(diamond);
+                    canvas.DrawLine(cx, cy - half, cx + half, cy);
+                    canvas.DrawLine(cx + half, cy, cx, cy + half);
+                    canvas.DrawLine(cx, cy + half, cx - half, cy);
+                    canvas.DrawLine(cx - half, cy, cx, cy - half);
                 }
                 break;
             }
             case 8: // Chevrons (zig-zag wave)
             {
                 float step = MathF.Max(10f, rect.Height * 0.5f);
+                float halfStep = step * 0.5f;
                 float amp = rect.Height * 0.22f;
                 canvas.StrokeSize = 2f;
+                canvas.StrokeLineCap = LineCap.Round;
                 for (int band = 0; band < 2; band++)
                 {
-                    float baseY = rect.Top + rect.Height * (band == 0 ? 0.34f : 0.72f);
-                    PathF wave = new();
-                    bool first = true;
-                    bool up = true;
-                    for (float x = rect.Left - step; x <= rect.Right + step; x += step * 0.5f)
+                    float baseY = rect.Top + (rect.Height * (band == 0 ? 0.34f : 0.72f));
+                    float prevX = rect.Left - step;
+                    float prevY = baseY - amp;
+                    bool up = false;
+                    for (float x = prevX + halfStep; x <= rect.Right + step; x += halfStep)
                     {
                         float y = up ? baseY - amp : baseY + amp;
-                        if (first)
-                        {
-                            wave.MoveTo(x, y);
-                            first = false;
-                        }
-                        else
-                        {
-                            wave.LineTo(x, y);
-                        }
+                        canvas.DrawLine(prevX, prevY, x, y);
+                        prevX = x;
+                        prevY = y;
                         up = !up;
                     }
-                    canvas.DrawPath(wave);
                 }
                 break;
             }
