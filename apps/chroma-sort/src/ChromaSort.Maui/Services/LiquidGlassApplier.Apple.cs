@@ -63,7 +63,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
 
             void Apply()
             {
-                if (UsesNativeGlass && UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
+                if (UsesNativeGlass)
                 {
                     Layer.MasksToBounds = false;
                     Layer.CornerRadius = 0;
@@ -152,8 +152,7 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         // On macOS/iOS 26+, UIGlassEffect uses UICornerConfiguration and must not have
         // MasksToBounds/CornerRadius forced onto its internal backdrop layers or child views.
         bool usesNativeGlass =
-            effectType is LiquidGlassEffectType.Regular or LiquidGlassEffectType.Clear
-            && UIDevice.CurrentDevice.CheckSystemVersion(26, 0);
+            effectType is LiquidGlassEffectType.Regular or LiquidGlassEffectType.Clear;
 
         root.Opaque = false;
         root.BackgroundColor = UIColor.Clear;
@@ -290,19 +289,10 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
         Color? tintColor
     )
     {
-        if (effectType == LiquidGlassEffectType.Modal)
-        {
-            effectView.ContentView.BackgroundColor =
-                tintColor?.ToPlatform() ?? UIColor.SecondarySystemBackground.ColorWithAlpha(0.78f);
-        }
-        else if (!UIDevice.CurrentDevice.CheckSystemVersion(26, 0) && tintColor is not null)
-        {
-            effectView.ContentView.BackgroundColor = tintColor.ToPlatform();
-        }
-        else
-        {
-            effectView.ContentView.BackgroundColor = UIColor.Clear;
-        }
+        effectView.ContentView.BackgroundColor =
+            effectType == LiquidGlassEffectType.Modal
+                ? tintColor?.ToPlatform() ?? UIColor.SecondarySystemBackground.ColorWithAlpha(0.78f)
+                : UIColor.Clear;
     }
 
     private void Remove(UIView root)
@@ -334,23 +324,18 @@ internal sealed class LiquidGlassApplier(IAccessibilitySettingsService accessibi
             return UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemThickMaterial);
         }
 
-        if (UIDevice.CurrentDevice.CheckSystemVersion(26, 0))
+        UIGlassEffectStyle style =
+            effectType == LiquidGlassEffectType.Clear
+                ? UIGlassEffectStyle.Clear
+                : UIGlassEffectStyle.Regular;
+        UIGlassEffect glass = UIGlassEffect.Create(style);
+        if (tint is not null)
         {
-            UIGlassEffectStyle style =
-                effectType == LiquidGlassEffectType.Clear
-                    ? UIGlassEffectStyle.Clear
-                    : UIGlassEffectStyle.Regular;
-            UIGlassEffect glass = UIGlassEffect.Create(style);
-            if (tint is not null)
-            {
-                glass.TintColor = tint;
-            }
-
-            glass.Interactive = isInteractive;
-            return glass;
+            glass.TintColor = tint;
         }
 
-        return UIBlurEffect.FromStyle(UIBlurEffectStyle.SystemMaterial);
+        glass.Interactive = isInteractive;
+        return glass;
     }
 
     private static UIColor? ToPlatformTint(Color? tint) => tint?.ToPlatform();

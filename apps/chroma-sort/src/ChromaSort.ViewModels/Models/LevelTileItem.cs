@@ -5,7 +5,6 @@ public sealed record LevelTileItem(
     bool IsCompleted,
     bool IsCurrent,
     bool IsLocked,
-    int? BestMoves,
     string MovesBadgeText,
     string SemanticDescription
 )

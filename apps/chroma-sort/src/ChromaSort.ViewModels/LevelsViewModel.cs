@@ -199,7 +199,6 @@ public sealed partial class LevelsViewModel : ObservableObject
                 completed,
                 current,
                 locked,
-                bestMoves,
                 movesBadgeText,
                 _localization.FormatLevelTileDescription(
                     seed,

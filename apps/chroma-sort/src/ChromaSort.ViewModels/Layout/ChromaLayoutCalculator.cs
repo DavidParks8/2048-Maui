@@ -269,8 +269,7 @@ public static class ChromaLayoutCalculator
             statusRect,
             actionsRect,
             grid,
-            boardPane,
-            consolePane
+            boardPane
         );
     }
 
@@ -353,8 +352,7 @@ public static class ChromaLayoutCalculator
             statusRect,
             actionsRect,
             grid,
-            boardPane,
-            consolePane
+            boardPane
         );
     }
 
@@ -370,20 +368,10 @@ public static class ChromaLayoutCalculator
         }
 
         double clampedScale = Math.Clamp(fontScale, 1.0, 2.25);
-        int digits = maxDisplayedLevel switch
+        double baseMinTileWidth = maxDisplayedLevel switch
         {
-            >= 100_000_000 => 9,
-            >= 10_000_000 => 8,
-            >= 1_000_000 => 7,
-            >= 100_000 => 6,
-            >= 10_000 => 5,
-            _ => 4,
-        };
-
-        double baseMinTileWidth = digits switch
-        {
-            >= 7 => 112,
-            >= 5 => 92,
+            >= 1_000_000 => 112,
+            >= 10_000 => 92,
             _ => 76,
         };
 

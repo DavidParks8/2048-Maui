@@ -24,6 +24,10 @@ public sealed class LevelTileView : Border
     private static readonly Color SecondaryTextDark = Color.FromArgb("#AEAEB2");
     private static readonly Color LockStrokeColor = Color.FromArgb("#8E8E93");
     private static readonly SolidColorBrush LockStrokeBrush = new(LockStrokeColor);
+    private static readonly Geometry? LockGeometry =
+        new PathGeometryConverter().ConvertFromInvariantString(
+            "M3.5,5.5 V3.8 A2.5,2.5 0 0 1 8.5,3.8 V5.5 M2,5.5 H10 V11 H2 Z"
+        ) as Geometry;
 
     private readonly Action<long> _onSelected;
     private readonly Func<bool> _getIsDark;
@@ -176,45 +180,9 @@ public sealed class LevelTileView : Border
 
     private static Microsoft.Maui.Controls.Shapes.Path CreatePadlockIcon()
     {
-        // Build the tiny 12x13 padlock geometry directly in code (no SVG string parsing).
-        PathGeometry geometry = new()
-        {
-            Figures =
-            [
-                new PathFigure
-                {
-                    StartPoint = new Point(3.5, 5.5),
-                    IsClosed = false,
-                    Segments =
-                    [
-                        new LineSegment(new Point(3.5, 3.8)),
-                        new ArcSegment(
-                            new Point(8.5, 3.8),
-                            new Size(2.5, 2.5),
-                            0,
-                            SweepDirection.Clockwise,
-                            isLargeArc: false
-                        ),
-                        new LineSegment(new Point(8.5, 5.5)),
-                    ],
-                },
-                new PathFigure
-                {
-                    StartPoint = new Point(2, 5.5),
-                    IsClosed = true,
-                    Segments =
-                    [
-                        new LineSegment(new Point(10, 5.5)),
-                        new LineSegment(new Point(10, 11)),
-                        new LineSegment(new Point(2, 11)),
-                    ],
-                },
-            ],
-        };
-
         Microsoft.Maui.Controls.Shapes.Path icon = new()
         {
-            Data = geometry,
+            Data = LockGeometry,
             Stroke = LockStrokeBrush,
             StrokeThickness = 1.3,
             StrokeLineCap = PenLineCap.Round,

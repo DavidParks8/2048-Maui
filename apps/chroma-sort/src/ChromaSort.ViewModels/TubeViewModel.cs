@@ -1,9 +1,8 @@
 using ChromaSort.Core;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ChromaSort.ViewModels;
 
-public sealed partial class TubeViewModel : ObservableObject
+public sealed class TubeViewModel
 {
     public int Index { get; }
 
@@ -18,8 +17,6 @@ public sealed partial class TubeViewModel : ObservableObject
     public bool IsHintSource { get; private set; }
 
     public bool IsHintDestination { get; private set; }
-
-    public bool IsValidTarget { get; private set; }
 
     public string SemanticDescription { get; private set; } = string.Empty;
 
@@ -47,7 +44,6 @@ public sealed partial class TubeViewModel : ObservableObject
         bool isSelected,
         bool isHintSource,
         bool isHintDestination,
-        bool isValidTarget,
         string semanticDescription,
         string semanticHint,
         bool forceVisualRefresh = false
@@ -63,7 +59,6 @@ public sealed partial class TubeViewModel : ObservableObject
             || IsComplete != isComplete
             || IsHintSource != isHintSource
             || IsHintDestination != isHintDestination
-            || IsValidTarget != isValidTarget
             || !string.Equals(SemanticDescription, semanticDescription, StringComparison.Ordinal)
             || !string.Equals(SemanticHint, semanticHint, StringComparison.Ordinal);
 
@@ -77,7 +72,6 @@ public sealed partial class TubeViewModel : ObservableObject
         IsComplete = isComplete;
         IsHintSource = isHintSource;
         IsHintDestination = isHintDestination;
-        IsValidTarget = isValidTarget;
         SemanticDescription = semanticDescription;
         SemanticHint = semanticHint;
 

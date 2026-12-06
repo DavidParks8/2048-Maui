@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ChromaSort.Maui.Components;
 using ChromaSort.Maui.Resources.Strings;
+using ChromaSort.Maui.Services;
 using ChromaSort.ViewModels;
 using Microsoft.Maui.Graphics;
 
@@ -109,12 +110,7 @@ public partial class SettingsPage : ContentPage
             }
 
             ChromaSortSettings settings = viewModel.CurrentSettings;
-            bool isDark = Application.Current?.UserAppTheme switch
-            {
-                AppTheme.Dark => true,
-                AppTheme.Light => false,
-                _ => Application.Current?.RequestedTheme == AppTheme.Dark,
-            };
+            bool isDark = MauiThemeService.IsDarkTheme();
 
             // Render 6 representative bars (2 rows x 3 cols) showing colors, patterns, labels & borders.
             const int cols = 3;

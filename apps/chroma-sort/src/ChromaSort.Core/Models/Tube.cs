@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace ChromaSort.Core;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ChromaSort.Core;
 /// Slot 0 is the bottom of the tube; slot <see cref="Count"/> - 1 is the movable top.
 /// Each byte stores (colorId + 1), with 0 representing an empty slot.
 /// </summary>
-public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
+public readonly record struct Tube
 {
     public const int Capacity = 4;
     public const int MaxColorCount = 12;
@@ -47,33 +49,7 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
         return new Tube(packed);
     }
 
-    public int Count
-    {
-        get
-        {
-            if (Packed == 0)
-            {
-                return 0;
-            }
-
-            if ((Packed & 0xFF00_0000u) != 0)
-            {
-                return 4;
-            }
-
-            if ((Packed & 0x00FF_0000u) != 0)
-            {
-                return 3;
-            }
-
-            if ((Packed & 0x0000_FF00u) != 0)
-            {
-                return 2;
-            }
-
-            return 1;
-        }
-    }
+    public int Count => Packed == 0 ? 0 : (32 - BitOperations.LeadingZeroCount(Packed) + 7) >> 3;
 
     public bool IsEmpty => Packed == 0;
 
@@ -148,8 +124,6 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
 
     public bool IsComplete => Count == Capacity && TopRunLength == Capacity;
 
-    public bool CanAccept(byte color) => !IsFull && (IsEmpty || TopColor == color);
-
     public Tube Push(byte color, int count)
     {
         if (color >= MaxColorCount)
@@ -192,16 +166,4 @@ public readonly struct Tube : IEquatable<Tube>, IComparable<Tube>
 
         return new Tube(Packed & mask);
     }
-
-    public bool Equals(Tube other) => Packed == other.Packed;
-
-    public override bool Equals(object? obj) => obj is Tube other && Equals(other);
-
-    public override int GetHashCode() => Packed.GetHashCode();
-
-    public int CompareTo(Tube other) => Packed.CompareTo(other.Packed);
-
-    public static bool operator ==(Tube left, Tube right) => left.Packed == right.Packed;
-
-    public static bool operator !=(Tube left, Tube right) => left.Packed != right.Packed;
 }

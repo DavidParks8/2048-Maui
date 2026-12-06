@@ -41,8 +41,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public ChromaSortSettings CurrentSettings => _settingsStore.Current;
 
-    public bool EffectiveReduceMotion => ReduceMotion || OsReduceMotionEnabled;
-
     public SettingsViewModel(
         SettingsStore settingsStore,
         IAccessibilitySettingsService accessibilitySettings,
@@ -81,7 +79,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         OnPropertyChanged(nameof(CurrentSettings));
-        OnPropertyChanged(nameof(EffectiveReduceMotion));
         PreviewVersion++;
     }
 
@@ -93,11 +90,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnHighContrastBordersChanged(bool value) => PersistIfReady();
 
-    partial void OnReduceMotionChanged(bool value)
-    {
-        OnPropertyChanged(nameof(EffectiveReduceMotion));
-        PersistIfReady();
-    }
+    partial void OnReduceMotionChanged(bool value) => PersistIfReady();
 
     partial void OnHapticsEnabledChanged(bool value) => PersistIfReady();
 
@@ -144,7 +137,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void OnAccessibilityChanged(object? sender, EventArgs e)
     {
         OsReduceMotionEnabled = _accessibilitySettings.ShouldReduceMotion();
-        OnPropertyChanged(nameof(EffectiveReduceMotion));
     }
 
     public void Dispose()

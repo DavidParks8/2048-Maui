@@ -21,7 +21,6 @@ public sealed class TubeAndEngineTests
         Assert.IsFalse(empty.IsFull);
         Assert.IsFalse(empty.IsMonochrome);
         Assert.AreEqual(0, empty.TopRunLength);
-        Assert.IsTrue(empty.CanAccept(0));
         Assert.ThrowsExactly<InvalidOperationException>(() => _ = empty.TopColor);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => _ = empty[0]);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => empty.Pop(1));
@@ -33,8 +32,6 @@ public sealed class TubeAndEngineTests
         Assert.AreEqual(1, one.Count);
         Assert.AreEqual((byte)2, one[0]);
         Assert.IsTrue(one.IsMonochrome);
-        Assert.IsTrue(one.CanAccept(2));
-        Assert.IsFalse(one.CanAccept(3));
 
         Tube two = one.Push(2, 1);
         Assert.AreEqual(2, two.Count);
@@ -44,7 +41,6 @@ public sealed class TubeAndEngineTests
         Tube four = three.Push(4, 1);
         Assert.AreEqual(4, four.Count);
         Assert.IsTrue(four.IsFull);
-        Assert.IsFalse(four.CanAccept(4));
 
         Assert.AreEqual(three, four.Pop(1));
         Assert.AreEqual(two, four.Pop(2));
@@ -57,8 +53,6 @@ public sealed class TubeAndEngineTests
         Assert.IsTrue(four.Equals((object)duplicate));
         Assert.IsFalse(four.Equals("not a tube"));
         Assert.AreEqual(four.GetHashCode(), duplicate.GetHashCode());
-        Assert.AreEqual(0, four.CompareTo(duplicate));
-        Assert.IsGreaterThan(0, four.CompareTo(empty));
     }
 
     [TestMethod]
@@ -101,7 +95,7 @@ public sealed class TubeAndEngineTests
         Assert.IsFalse(result.IsLevelWon);
         Assert.AreEqual(2, engine.GetTube(0).Count);
         Assert.IsTrue(engine.GetTube(1).IsComplete);
-        Assert.HasCount(1, engine.MoveHistory);
+        Assert.AreEqual(1, engine.MoveCount);
         Assert.AreEqual(4, engine.Tubes.Length);
     }
 

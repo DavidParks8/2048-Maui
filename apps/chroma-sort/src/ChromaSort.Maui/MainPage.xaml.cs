@@ -49,7 +49,7 @@ public partial class MainPage : ContentPage
         _getReduceMotion = () => _viewModel.EffectiveReduceMotion;
         _onTubeTapped = index => _viewModel.TapTubeCommand.Execute(index);
 
-        _overlayDrawable = new BoardOverlayDrawable(_getSettings, IsDarkTheme);
+        _overlayDrawable = new BoardOverlayDrawable(_getSettings, MauiThemeService.IsDarkTheme);
         BoardAnimationOverlay.Drawable = _overlayDrawable;
         _animator = new BoardAnimationCoordinator(BoardAnimationOverlay, _overlayDrawable);
 
@@ -180,7 +180,7 @@ public partial class MainPage : ContentPage
 
     private void UpdateToolbarIcons()
     {
-        bool isDark = IsDarkTheme();
+        bool isDark = MauiThemeService.IsDarkTheme();
         if (_lastToolbarIsDark == isDark)
         {
             return;
@@ -332,7 +332,7 @@ public partial class MainPage : ContentPage
                 .Bind(
                     _viewModel.Tubes[i],
                     _getSettings,
-                    IsDarkTheme,
+                    MauiThemeService.IsDarkTheme,
                     _getReduceMotion,
                     _onTubeTapped
                 );
@@ -534,20 +534,5 @@ public partial class MainPage : ContentPage
         AutomationProperties.SetExcludedWithChildren(StatusHost, hidden);
         AutomationProperties.SetExcludedWithChildren(BoardContainer, hidden);
         AutomationProperties.SetExcludedWithChildren(ActionsHost, hidden);
-    }
-
-    private bool IsDarkTheme()
-    {
-        if (Application.Current is null)
-        {
-            return false;
-        }
-
-        return Application.Current.UserAppTheme switch
-        {
-            AppTheme.Dark => true,
-            AppTheme.Light => false,
-            _ => Application.Current.RequestedTheme == AppTheme.Dark,
-        };
     }
 }

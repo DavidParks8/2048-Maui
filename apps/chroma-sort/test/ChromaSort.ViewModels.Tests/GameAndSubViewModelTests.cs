@@ -72,7 +72,6 @@ public sealed class GameAndSubViewModelTests
         game.TapTubeCommand.Execute(0);
         Assert.AreEqual(0, game.SelectedTubeIndex);
         Assert.IsTrue(game.Tubes[0].IsSelected);
-        Assert.IsTrue(game.Tubes[3].IsValidTarget);
         StringAssert.Contains(game.Tubes[3].SemanticHint, "Valid move");
 
         // Tapping same tube deselects.
@@ -347,11 +346,11 @@ public sealed class GameAndSubViewModelTests
         Assert.AreEqual("L", ChromaSortSettings.GetBarLabel(11, BarLabelMode.Letters));
         Assert.AreEqual(string.Empty, ChromaSortSettings.GetBarLabel(99, BarLabelMode.Letters));
 
-        // OS Reduce Motion notification updates EffectiveReduceMotion.
+        // OS Reduce Motion notification updates OsReduceMotionEnabled & GameViewModel.EffectiveReduceMotion.
         accessibility.ShouldReduceMotion().Returns(true);
         accessibility.AccessibilitySettingsChanged += Raise.Event();
         Assert.IsTrue(settingsVm.OsReduceMotionEnabled);
-        Assert.IsTrue(settingsVm.EffectiveReduceMotion);
+        Assert.IsTrue(game.EffectiveReduceMotion);
         game.RefreshAccessibilityState();
 
         settingsVm.Dispose();
@@ -393,23 +392,25 @@ public sealed class GameAndSubViewModelTests
         reopened.MarkCompleted(3, 9); // fills in moves for legacy completion
         Assert.AreEqual(9, reopened.GetBestMoves(3));
         reopened.MarkCompleted(4, 8); // trims seed 1, advances unlock to 5
-        Assert.AreEqual(3, reopened.CompletedCount);
         Assert.IsFalse(reopened.IsCompleted(1));
+        Assert.IsTrue(reopened.IsCompleted(2));
+        Assert.IsTrue(reopened.IsCompleted(3));
         Assert.IsTrue(reopened.IsCompleted(4));
         Assert.AreEqual(8, reopened.GetBestMoves(4));
         Assert.AreEqual(5, reopened.GetMaxUnlockedLevel());
 
         GameProgressStore reloadedCompleted = new(prefs, maxStoredCompletedSeeds: 3);
-        Assert.AreEqual(3, reloadedCompleted.CompletedCount);
+        Assert.IsFalse(reloadedCompleted.IsCompleted(1));
+        Assert.IsTrue(reloadedCompleted.IsCompleted(2));
         Assert.IsTrue(reloadedCompleted.IsCompleted(4));
         Assert.AreEqual(8, reloadedCompleted.GetBestMoves(4));
         Assert.AreEqual(9, reloadedCompleted.GetBestMoves(3));
         Assert.AreEqual(5, reloadedCompleted.GetMaxUnlockedLevel());
 
         // Legacy completed-seeds JSON (without levels array or maxUnlocked) only unlocks sequentially from 1.
-        prefs.Remove(GameProgressStore.KeyMaxUnlockedLevel);
-        prefs.SetString(GameProgressStore.KeyCompletedSeeds, "{\"seeds\":[1,7]}");
-        GameProgressStore legacyStore = new(prefs);
+        InMemoryPreferencesService legacyPrefs = new();
+        legacyPrefs.SetString(GameProgressStore.KeyCompletedSeeds, "{\"seeds\":[1,7]}");
+        GameProgressStore legacyStore = new(legacyPrefs);
         Assert.IsTrue(legacyStore.IsCompleted(1));
         Assert.IsTrue(legacyStore.IsCompleted(7));
         Assert.AreEqual(2, legacyStore.GetMaxUnlockedLevel());
@@ -438,7 +439,8 @@ public sealed class GameAndSubViewModelTests
         prefs.SetLong(GameProgressStore.KeyLastSeed, 17);
 
         GameProgressStore recovered = new(prefs);
-        Assert.AreEqual(0, recovered.CompletedCount);
+        Assert.IsFalse(recovered.IsCompleted(1));
+        Assert.IsFalse(recovered.IsCompleted(4));
         ChromaSortGameEngine fallbackEngine = recovered.LoadOrCreateInitialGame();
         Assert.AreEqual(17, fallbackEngine.Seed);
         Assert.AreEqual(0, fallbackEngine.MoveCount);
@@ -586,7 +588,6 @@ public sealed class GameAndSubViewModelTests
         Assert.IsTrue(completedTile.IsCompleted);
         Assert.IsFalse(completedTile.IsLocked);
         Assert.IsTrue(completedTile.HasMovesBadge);
-        Assert.AreEqual(10, completedTile.BestMoves);
         StringAssert.Contains(completedTile.MovesBadgeText, "10");
         StringAssert.Contains(completedTile.SemanticDescription, "10 moves");
 
@@ -594,7 +595,6 @@ public sealed class GameAndSubViewModelTests
         Assert.IsFalse(unlockedIncompleteTile.IsCompleted);
         Assert.IsFalse(unlockedIncompleteTile.IsLocked);
         Assert.IsFalse(unlockedIncompleteTile.HasMovesBadge);
-        Assert.IsNull(unlockedIncompleteTile.BestMoves);
 
         LevelTileItem lockedTile = levelsVm.Levels.Single(item => item.Seed == 57);
         Assert.IsTrue(lockedTile.IsLocked);

@@ -39,8 +39,6 @@ public sealed class GameProgressStore
     public int? GetBestMoves(long seed) =>
         _completedBestMoves.TryGetValue(seed, out int moves) && moves > 0 ? moves : null;
 
-    public int CompletedCount => _completedBestMoves.Count;
-
     public int Version { get; private set; }
 
     public void MarkCompleted(long seed, int moves = 0)
@@ -75,16 +73,13 @@ public sealed class GameProgressStore
 
         if (orderedSeeds.Length < _completedBestMoves.Count)
         {
-            Dictionary<long, int> trimmed = new(orderedSeeds.Length);
-            foreach (long s in orderedSeeds)
+            long minKept = orderedSeeds[0];
+            foreach (long key in _completedBestMoves.Keys)
             {
-                trimmed[s] = _completedBestMoves[s];
-            }
-
-            _completedBestMoves.Clear();
-            foreach (KeyValuePair<long, int> entry in trimmed)
-            {
-                _completedBestMoves[entry.Key] = entry.Value;
+                if (key < minKept)
+                {
+                    _completedBestMoves.Remove(key);
+                }
             }
         }
 

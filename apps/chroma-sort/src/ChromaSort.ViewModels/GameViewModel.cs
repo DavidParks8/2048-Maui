@@ -246,7 +246,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 move.Count,
                 move.FromStartSlot,
                 move.ToStartSlot,
-                isUndo: false,
+                IsUndo: false,
                 result.DestinationCompleted,
                 result.IsLevelWon
             )
@@ -276,15 +276,15 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         MoveAnimated?.Invoke(
             this,
             new BarMoveAnimationEventArgs(
-                fromTube: undone.ToTube,
-                toTube: undone.FromTube,
-                color: undone.Color,
-                count: undone.Count,
-                fromStartSlot: undone.ToStartSlot,
-                toStartSlot: undone.FromStartSlot,
-                isUndo: true,
-                destinationCompleted: false,
-                isLevelWon: false
+                FromTube: undone.ToTube,
+                ToTube: undone.FromTube,
+                Color: undone.Color,
+                Count: undone.Count,
+                FromStartSlot: undone.ToStartSlot,
+                ToStartSlot: undone.FromStartSlot,
+                IsUndo: true,
+                DestinationCompleted: false,
+                IsLevelWon: false
             )
         );
 
@@ -549,7 +549,6 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 isSelected,
                 isHintSource,
                 isHintDestination,
-                isValidTarget,
                 baseDesc,
                 hint,
                 forceVisualRefresh

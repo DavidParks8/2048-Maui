@@ -28,8 +28,6 @@ internal sealed class InMemoryPreferencesService : IPreferencesService
         _values.TryGetValue(key, out object? v) && v is long l ? l : defaultValue;
 
     public void SetLong(string key, long value) => _values[key] = value;
-
-    public void Remove(string key) => _values.Remove(key);
 }
 
 internal sealed class TestLocalizationService : ILocalizationService

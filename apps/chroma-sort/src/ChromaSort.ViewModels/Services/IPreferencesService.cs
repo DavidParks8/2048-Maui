@@ -10,5 +10,4 @@ public interface IPreferencesService
     void SetInt(string key, int value);
     long GetLong(string key, long defaultValue = 0);
     void SetLong(string key, long value);
-    void Remove(string key);
 }

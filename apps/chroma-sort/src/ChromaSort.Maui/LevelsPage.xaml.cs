@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ChromaSort.Maui.Components;
+using ChromaSort.Maui.Services;
 using ChromaSort.ViewModels;
 
 namespace ChromaSort.Maui;
@@ -24,7 +25,7 @@ public partial class LevelsPage : ContentPage
         }
 
         LevelsCollectionView.ItemTemplate = new DataTemplate(() =>
-            new LevelTileView(_onLevelSelected, IsDarkTheme)
+            new LevelTileView(_onLevelSelected, MauiThemeService.IsDarkTheme)
         );
 
         BindingContext = viewModel;
@@ -123,20 +124,5 @@ public partial class LevelsPage : ContentPage
         {
             _viewModel.SelectLevelCommand.Execute(seed);
         }
-    }
-
-    private static bool IsDarkTheme()
-    {
-        if (Application.Current is null)
-        {
-            return false;
-        }
-
-        return Application.Current.UserAppTheme switch
-        {
-            AppTheme.Dark => true,
-            AppTheme.Light => false,
-            _ => Application.Current.RequestedTheme == AppTheme.Dark,
-        };
     }
 }

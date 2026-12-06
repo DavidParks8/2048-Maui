@@ -51,6 +51,5 @@ public readonly record struct ChromaPageLayout(
     LayoutRect StatusArea,
     LayoutRect ActionsArea,
     ChromaBoardGridSpec GridSpec,
-    LayoutRect? BoardPane = null,
-    LayoutRect? ConsolePane = null
+    LayoutRect? BoardPane = null
 );

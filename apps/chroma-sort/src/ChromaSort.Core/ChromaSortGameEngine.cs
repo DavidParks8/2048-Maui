@@ -14,8 +14,6 @@ public sealed class ChromaSortGameEngine
 
     public long Seed { get; }
 
-    public int ColorCount { get; }
-
     public int TubeCount => _tubes.Length;
 
     public int MoveCount => _history.Count;
@@ -23,8 +21,6 @@ public sealed class ChromaSortGameEngine
     public bool CanUndo => _history.Count > 0;
 
     public ReadOnlySpan<Tube> Tubes => _tubes;
-
-    public IReadOnlyList<MoveRecord> MoveHistory => _history;
 
     public bool IsWon => ChromaSortSolver.IsWon(_tubes);
 
@@ -37,7 +33,6 @@ public sealed class ChromaSortGameEngine
         }
 
         Seed = level.Seed;
-        ColorCount = level.ColorCount;
         _initialTubes = [.. level.InitialTubes];
         _tubes = [.. level.InitialTubes];
     }

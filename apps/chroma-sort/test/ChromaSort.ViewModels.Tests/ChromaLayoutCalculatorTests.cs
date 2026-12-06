@@ -41,8 +41,7 @@ public sealed class ChromaLayoutCalculatorTests
 
         Assert.AreEqual(ChromaLayoutKind.SideBySide, layout.Kind);
         Assert.IsNotNull(layout.BoardPane);
-        Assert.IsNotNull(layout.ConsolePane);
-        Assert.IsLessThanOrEqualTo(layout.ConsolePane.Value.Left, layout.BoardArea.Right);
+        Assert.IsGreaterThanOrEqualTo(layout.BoardArea.Right, layout.HeaderArea.Left);
     }
 
     [TestMethod]

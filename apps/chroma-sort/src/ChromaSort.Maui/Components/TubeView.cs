@@ -36,8 +36,6 @@ public sealed class TubeView : ContentView
     private float _liftProgress;
     private bool _wasSelected;
 
-    public int TubeIndex => _viewModel?.Index ?? -1;
-
     public bool IsComplete => _viewModel?.IsComplete == true;
 
     public bool IsBoundTo(TubeViewModel vm) => ReferenceEquals(_viewModel, vm);
