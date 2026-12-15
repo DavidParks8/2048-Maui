@@ -75,6 +75,8 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
         _presentationActive = false;
         _navigationDelegate?.ClearNavigations();
         StopAndClear(platformView);
+        platformView.SetAllMediaPlaybackSuspended(true, null);
+        platformView.CloseAllMediaPresentations(null);
         platformView.Configuration.UserContentController.RemoveScriptMessageHandler(
             TrailerScriptMessageHandler.ChannelName
         );
@@ -110,6 +112,12 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
     {
         long loadVersion = ++_loadVersion;
         CancelLoadTimeout();
+        if (uri is null)
+        {
+            StopAndClear(webView);
+            return;
+        }
+
         webView.StopLoading();
         if (!YouTubeTrailerUri.TryGetTrustedVideoKey(uri, out string videoKey))
         {
@@ -174,7 +182,8 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
                 + "window.goodMoviesPlayerPlayingReported = false;"
                 + "window.goodMoviesPlayerEndedReported = false;"
                 + "var player = document.getElementById('movie_player');"
-                + "if (player && player.stopVideo) { player.stopVideo(); }",
+                + "if (player && player.stopVideo) { player.stopVideo(); }"
+                + "document.querySelectorAll('video').forEach(function(video) { video.pause(); });",
             null!
         );
         DeactivatePlaybackAudioSession();
@@ -218,7 +227,10 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
             return;
         }
 
-        if (playerEvent.SequenceEqual("presentation:inline") && _presentationActive)
+        if (
+            playerEvent.SequenceEqual("fullscreen:ended")
+            || (playerEvent.SequenceEqual("presentation:inline") && _presentationActive)
+        )
         {
             _presentationActive = false;
             VirtualView.ReportPresentationEnded();
@@ -313,7 +325,11 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
                   notifyNative('presentation:fullscreen');
                 });
                 video.addEventListener('webkitendfullscreen', function() {
-                  setTimeout(function() { reportPresentationMode(video); }, 0);
+                  setTimeout(function() {
+                    if (video.webkitPresentationMode !== 'picture-in-picture') {
+                      notifyNative('fullscreen:ended');
+                    }
+                  }, 0);
                 });
                 video.addEventListener('webkitpresentationmodechanged', function() {
                   reportPresentationMode(video);

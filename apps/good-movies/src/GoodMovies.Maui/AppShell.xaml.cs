@@ -49,7 +49,7 @@ public partial class AppShell : Shell, ITrailerPlaybackHost
             return false;
         }
 
-        if (_isTrailerActive)
+        if (_isTrailerActive || _trailerLoadCompletion is not null)
         {
             StopPlayback(notifyPlaybackEnded: false);
         }
@@ -98,33 +98,6 @@ public partial class AppShell : Shell, ITrailerPlaybackHost
         _isTornDown = true;
         _trailerLauncher.DetachHost(this);
         StopPlayback(notifyPlaybackEnded: false);
-
-        TrailerPlayerView? player = _trailerPlayer;
-        IElementHandler? handler = _trailerHandler;
-        if (handler?.PlatformView is UIView platformView)
-        {
-            platformView.RemoveFromSuperview();
-        }
-
-        if (player is not null)
-        {
-            player.LoadFailed -= OnTrailerLoadFailed;
-            player.LoadSucceeded -= OnTrailerLoadSucceeded;
-            player.PresentationEnded -= OnTrailerPresentationEnded;
-        }
-
-        try
-        {
-            if (handler?.PlatformView is not null)
-            {
-                handler.DisconnectHandler();
-            }
-        }
-        finally
-        {
-            _trailerHandler = null;
-            _trailerPlayer = null;
-        }
     }
 
     private void StopPlayback(bool notifyPlaybackEnded)
@@ -134,6 +107,8 @@ public partial class AppShell : Shell, ITrailerPlaybackHost
         _trailerLoadCompletion?.TrySetResult(false);
         _trailerLoadCompletion = null;
         _trailerPlayer?.StopPlayback();
+        // WebKit retains native fullscreen state; do not reuse it for the next trailer.
+        ReleaseTrailerPlayer();
         if (wasActive && notifyPlaybackEnded)
         {
             PlaybackEnded?.Invoke(this, EventArgs.Empty);
@@ -185,8 +160,44 @@ public partial class AppShell : Shell, ITrailerPlaybackHost
         return player;
     }
 
+    private void ReleaseTrailerPlayer()
+    {
+        TrailerPlayerView? player = _trailerPlayer;
+        IElementHandler? handler = _trailerHandler;
+        _trailerPlayer = null;
+        _trailerHandler = null;
+
+        if (player is not null)
+        {
+            player.LoadFailed -= OnTrailerLoadFailed;
+            player.LoadSucceeded -= OnTrailerLoadSucceeded;
+            player.PresentationEnded -= OnTrailerPresentationEnded;
+        }
+
+        if (handler?.PlatformView is UIView platformView)
+        {
+            Dispatcher.Dispatch(() =>
+            {
+                platformView.RemoveFromSuperview();
+                try
+                {
+                    handler.DisconnectHandler();
+                }
+                finally
+                {
+                    platformView.Dispose();
+                }
+            });
+        }
+    }
+
     private void OnTrailerLoadSucceeded(object? sender, EventArgs e)
     {
+        if (!ReferenceEquals(sender, _trailerPlayer))
+        {
+            return;
+        }
+
         _isTrailerActive = true;
         _trailerLoadCompletion?.TrySetResult(true);
         _trailerLoadCompletion = null;
@@ -194,11 +205,19 @@ public partial class AppShell : Shell, ITrailerPlaybackHost
 
     private void OnTrailerLoadFailed(object? sender, EventArgs e)
     {
-        _isTrailerActive = false;
-        _trailerLoadCompletion?.TrySetResult(false);
-        _trailerLoadCompletion = null;
-        _trailerPlayer?.StopPlayback();
+        if (!ReferenceEquals(sender, _trailerPlayer))
+        {
+            return;
+        }
+
+        StopPlayback(notifyPlaybackEnded: true);
     }
 
-    private void OnTrailerPresentationEnded(object? sender, EventArgs e) => Stop();
+    private void OnTrailerPresentationEnded(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _trailerPlayer))
+        {
+            Stop();
+        }
+    }
 }

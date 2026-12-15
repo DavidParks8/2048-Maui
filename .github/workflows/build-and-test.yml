@@ -308,6 +308,9 @@ jobs:
     - name: Test GoodMovies.ViewModels
       run: dotnet test --project apps/good-movies/test/GoodMovies.ViewModels.Tests/GoodMovies.ViewModels.Tests.csproj --configuration Release -f net11.0
 
+    - name: Test GoodMovies trailer player guard
+      run: node --test apps/good-movies/test/trailer-player-guard.test.cjs
+
   good-movies-ios-simulator:
     if: github.event_name != 'workflow_dispatch' || (inputs.distribute_existing_build == '' && inputs.inspect_descriptions != 'true')
     runs-on: xcode-27

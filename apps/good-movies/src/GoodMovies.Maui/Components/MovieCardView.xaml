@@ -7,22 +7,20 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
   x:DataType="local:MovieCardView"
   x:Name="Root"
-  HeightRequest="{OnIdiom Phone=224, Default=250}"
   MinimumHeightRequest="{OnIdiom Phone=224, Default=250}"
 >
   <Grid x:Name="CardRoot" RowDefinitions="*">
     <Border
-      HeightRequest="{OnIdiom Phone=218, Default=244}"
+      Margin="0,6,0,0"
       Background="#66000000"
       InputTransparent="True"
       Stroke="Transparent"
       StrokeShape="RoundRectangle 24"
       StrokeThickness="0"
-      TranslationY="6"
-      VerticalOptions="Start"
     />
     <Border
       x:Name="CardBorder"
+      Margin="0,0,0,6"
       Padding="{OnIdiom Phone=14, Default=16}"
       AutomationId="{Binding Card, Converter={StaticResource CardAutomationIdConverter}, Source={x:Reference Root}}"
       Background="{StaticResource Surface}"
@@ -31,8 +29,7 @@
       Stroke="Transparent"
       StrokeShape="RoundRectangle 24"
       StrokeThickness="0"
-      HeightRequest="{OnIdiom Phone=218, Default=244}"
-      VerticalOptions="Start"
+      MinimumHeightRequest="{OnIdiom Phone=218, Default=244}"
     >
       <Border.GestureRecognizers>
         <TapGestureRecognizer Tapped="OnOpenTapped" />
@@ -40,8 +37,8 @@
       <Grid
         x:Name="CardGrid"
         ColumnSpacing="{OnIdiom Phone=12, Default=16}"
-        RowDefinitions="*,Auto"
-        RowSpacing="0"
+        RowDefinitions="*,Auto,Auto"
+        RowSpacing="9"
       >
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="{OnIdiom Phone=88, Default=120}" />
@@ -52,7 +49,7 @@
         <Border
           x:Name="PosterBorder"
           Grid.Column="0"
-          Grid.RowSpan="2"
+          Grid.RowSpan="3"
           AutomationProperties.IsInAccessibleTree="False"
           Background="{StaticResource Surface2}"
           HeightRequest="{OnIdiom Phone=132, Default=180}"
@@ -100,89 +97,92 @@
           </Grid>
         </Border>
 
-        <Grid
-          x:Name="InfoGrid"
+        <Label
           Grid.Column="1"
           AutomationProperties.IsInAccessibleTree="False"
+          FontAutoScalingEnabled="True"
+          FontAttributes="Bold"
+          FontSize="27"
           InputTransparent="True"
-          RowDefinitions="Auto,Auto"
-          RowSpacing="9"
+          LineBreakMode="TailTruncation"
+          MaxLines="{OnIdiom Phone=2, Default=3}"
+          Text="{Binding Card.Title, Source={x:Reference Root}}"
+          TextColor="{StaticResource White}"
           VerticalOptions="Center"
+        />
+        <Grid
+          Grid.Column="2"
+          AutomationProperties.IsInAccessibleTree="False"
+          HeightRequest="{OnIdiom Phone=60, Default=68}"
+          InputTransparent="True"
+        />
+        <Border
+          Grid.Row="1"
+          Grid.Column="1"
+          Grid.ColumnSpan="2"
+          AutomationProperties.IsInAccessibleTree="False"
+          Padding="0"
+          Background="Transparent"
+          HorizontalOptions="Start"
+          InputTransparent="True"
+          Stroke="Transparent"
+          StrokeShape="RoundRectangle 10"
+          StrokeThickness="0"
         >
-          <Label
-            Grid.Row="0"
-            FontAutoScalingEnabled="True"
-            FontAttributes="Bold"
-            FontSize="27"
-            LineBreakMode="TailTruncation"
-            MaxLines="{OnIdiom Phone=2, Default=3}"
-            Text="{Binding Card.Title, Source={x:Reference Root}}"
-            TextColor="{StaticResource White}"
-          />
-          <Border
-            Grid.Row="1"
-            Padding="0"
-            Background="Transparent"
-            HorizontalOptions="Start"
-            Stroke="Transparent"
-            StrokeShape="RoundRectangle 10"
-            StrokeThickness="0"
-          >
-            <Border.Triggers>
+          <Border.Triggers>
+            <DataTrigger
+              Binding="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
+              TargetType="Border"
+              Value="True"
+            >
+              <Setter Property="Padding" Value="8,4" />
+              <Setter Property="Background" Value="{StaticResource Accent}" />
+            </DataTrigger>
+          </Border.Triggers>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="0">
+            <Grid.Triggers>
               <DataTrigger
                 Binding="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
-                TargetType="Border"
+                TargetType="Grid"
                 Value="True"
               >
-                <Setter Property="Padding" Value="8,4" />
-                <Setter Property="Background" Value="{StaticResource Accent}" />
+                <Setter Property="ColumnSpacing" Value="6" />
               </DataTrigger>
-            </Border.Triggers>
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="0">
-              <Grid.Triggers>
+            </Grid.Triggers>
+            <Label
+              Grid.Column="0"
+              AutomationProperties.IsInAccessibleTree="False"
+              FontAutoScalingEnabled="True"
+              FontSize="24"
+              IsVisible="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
+              Text="{x:Static strings:AppStrings.PopcornIcon}"
+              VerticalOptions="Center"
+            />
+            <Label
+              Grid.Column="1"
+              FontAutoScalingEnabled="True"
+              FontAttributes="Bold"
+              FontSize="21"
+              Text="{Binding Card, Converter={StaticResource CardStatusConverter}, ConverterParameter=Compact, Source={x:Reference Root}}"
+              TextColor="{StaticResource Accent}"
+              VerticalOptions="Center"
+            >
+              <Label.Triggers>
                 <DataTrigger
                   Binding="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
-                  TargetType="Grid"
+                  TargetType="Label"
                   Value="True"
                 >
-                  <Setter Property="ColumnSpacing" Value="6" />
+                  <Setter Property="FontSize" Value="16" />
+                  <Setter Property="TextColor" Value="{StaticResource PageBackground}" />
                 </DataTrigger>
-              </Grid.Triggers>
-              <Label
-                Grid.Column="0"
-                AutomationProperties.IsInAccessibleTree="False"
-                FontAutoScalingEnabled="True"
-                FontSize="24"
-                IsVisible="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
-                Text="{x:Static strings:AppStrings.PopcornIcon}"
-                VerticalOptions="Center"
-              />
-              <Label
-                Grid.Column="1"
-                FontAutoScalingEnabled="True"
-                FontAttributes="Bold"
-                FontSize="21"
-                Text="{Binding Card, Converter={StaticResource CardStatusConverter}, ConverterParameter=Compact, Source={x:Reference Root}}"
-                TextColor="{StaticResource Accent}"
-                VerticalOptions="Center"
-              >
-                <Label.Triggers>
-                  <DataTrigger
-                    Binding="{Binding Card.IsInTheaters, Source={x:Reference Root}}"
-                    TargetType="Label"
-                    Value="True"
-                  >
-                    <Setter Property="FontSize" Value="16" />
-                    <Setter Property="TextColor" Value="{StaticResource PageBackground}" />
-                  </DataTrigger>
-                </Label.Triggers>
-              </Label>
-            </Grid>
-          </Border>
-        </Grid>
+              </Label.Triggers>
+            </Label>
+          </Grid>
+        </Border>
 
         <FlexLayout
-          Grid.Row="1"
+          Grid.Row="2"
           Grid.Column="1"
           Grid.ColumnSpan="2"
           AlignItems="Start"
