@@ -12,7 +12,7 @@ const guard = handler.match(/\$\$"""([\s\S]*?)"""/)[1]
   .replaceAll('{{videoKey}}', 'selectedKey')
   .replaceAll('{{loadVersion}}', '7');
 
-function createPlayer(mode = 'inline') {
+function createPlayer(mode = 'inline', playerState = 1) {
   const messages = [];
   const timers = [];
   const events = new Map();
@@ -22,7 +22,7 @@ function createPlayer(mode = 'inline') {
   };
   const player = {
     getVideoData: () => ({ video_id: 'selectedKey' }),
-    getPlayerState: () => 1,
+    getPlayerState: () => playerState,
     querySelector: () => video,
   };
   const window = { webkit: { messageHandlers: { goodMoviesPlayer: {
@@ -59,6 +59,19 @@ for (const mode of ['fullscreen', 'inline', undefined]) {
     ]);
   });
 }
+
+test('native X ends playback even before playing reports when presentation mode is unavailable', () => {
+  const player = createPlayer(undefined, 3);
+  player.emit('webkitendfullscreen');
+  player.flush();
+  assert.deepEqual(player.messages, [
+    '7:presentation:inline', '7:ready', '7:fullscreen:ended',
+  ]);
+});
+
+test('iPadOS trailer player requests mobile content mode for native fullscreen', () => {
+  assert.match(handler, /PreferredContentMode\s*=\s*WKContentMode\.Mobile/);
+});
 
 test('fullscreen to picture-in-picture does not end playback', () => {
   const player = createPlayer();

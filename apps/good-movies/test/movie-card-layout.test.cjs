@@ -6,7 +6,7 @@ const test = require('node:test');
 const xaml = readFileSync(
   path.join(__dirname, '../src/GoodMovies.Maui/Components/MovieCardView.xaml'), 'utf8'
 );
-const elements = [...xaml.matchAll(/<([A-Za-z]+)\b([^>]*?)>/g)].map(([, name, source]) => ({
+const elements = [...xaml.matchAll(/<([A-Za-z]+)(?=[\s/>])([^>]*?)>/g)].map(([, name, source]) => ({
   name,
   attributes: Object.fromEntries([...source.matchAll(/([\w.:]+)="([^"]*)"/g)]
     .map(([, key, value]) => [key, value])),
@@ -27,8 +27,9 @@ test('release status has its own full-width row between the title and chips', ()
   const chips = find('FlexLayout', (attributes) => attributes['Grid.Row'] === '2');
   const poster = named('Border', 'PosterBorder');
 
-  assert.equal(grid.RowDefinitions, '*,Auto,Auto');
+  assert.equal(grid.RowDefinitions, 'Auto,*,Auto');
   assert.equal(status['Grid.ColumnSpan'], '2');
+  assert.equal(status.VerticalOptions, 'Start');
   assert.equal(chips['Grid.ColumnSpan'], '2');
   assert.equal(poster['Grid.RowSpan'], '3');
   assert.ok(Number(grid.RowSpacing) > 0);
@@ -39,7 +40,9 @@ test('card and shadow can grow while the favorite keeps its own space', () => {
   const card = named('Border', 'CardBorder');
   const shadow = find('Border', (attributes) => attributes.Margin === '0,6,0,0');
   const favorite = named('Button', 'FavoriteButton');
-  const spacer = find('Grid', (attributes) => attributes['Grid.Column'] === '2');
+  const spacer = find('Grid', (attributes) =>
+    attributes['Grid.Column'] === '2'
+    && (attributes['Grid.Row'] === undefined || attributes['Grid.Row'] === '0'));
   const statusText = find('Label', (attributes) =>
     attributes.Text?.includes('CardStatusConverter'));
   const chips = find('FlexLayout', () => true);

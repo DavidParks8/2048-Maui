@@ -37,7 +37,7 @@
       <Grid
         x:Name="CardGrid"
         ColumnSpacing="{OnIdiom Phone=12, Default=16}"
-        RowDefinitions="*,Auto,Auto"
+        RowDefinitions="Auto,*,Auto"
         RowSpacing="9"
       >
         <Grid.ColumnDefinitions>
@@ -128,6 +128,7 @@
           Stroke="Transparent"
           StrokeShape="RoundRectangle 10"
           StrokeThickness="0"
+          VerticalOptions="Start"
         >
           <Border.Triggers>
             <DataTrigger

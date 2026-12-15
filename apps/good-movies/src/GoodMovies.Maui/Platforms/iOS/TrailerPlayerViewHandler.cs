@@ -45,6 +45,11 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
             WebsiteDataStore = WKWebsiteDataStore.NonPersistentDataStore,
         };
         configuration.Preferences.JavaScriptCanOpenWindowsAutomatically = false;
+        // iPadOS defaults to Desktop mode and plays embeds inline inside the hidden WebView.
+        if (configuration.DefaultWebpagePreferences is { } webpagePreferences)
+        {
+            webpagePreferences.PreferredContentMode = WKContentMode.Mobile;
+        }
         _scriptMessageHandler = new TrailerScriptMessageHandler(HandlePlayerMessage);
         configuration.UserContentController.AddScriptMessageHandler(
             _scriptMessageHandler,
@@ -75,8 +80,6 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
         _presentationActive = false;
         _navigationDelegate?.ClearNavigations();
         StopAndClear(platformView);
-        platformView.SetAllMediaPlaybackSuspended(true, null);
-        platformView.CloseAllMediaPresentations(null);
         platformView.Configuration.UserContentController.RemoveScriptMessageHandler(
             TrailerScriptMessageHandler.ChannelName
         );
@@ -114,7 +117,10 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
         CancelLoadTimeout();
         if (uri is null)
         {
-            StopAndClear(webView);
+            _presentationActive = false;
+            _navigationDelegate?.ClearNavigations();
+            webView.StopLoading();
+            DeactivatePlaybackAudioSession();
             return;
         }
 
@@ -186,6 +192,8 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
                 + "document.querySelectorAll('video').forEach(function(video) { video.pause(); });",
             null!
         );
+        webView.SetAllMediaPlaybackSuspended(true, null);
+        webView.CloseAllMediaPresentations(null);
         DeactivatePlaybackAudioSession();
     }
 
