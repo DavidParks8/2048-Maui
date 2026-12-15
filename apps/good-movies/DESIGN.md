@@ -48,7 +48,8 @@ saved state.
 
 - Navigation tiles are equal, large blocks. Selected state flips to lilac/dark-purple.
 - Movie cards use poster, title, release status, a G/PG or rating-pending badge, one kind
-  chip, and a separate favorite target.
+  chip, and a separate favorite target. The release status sits below the title across
+  the available width; cards grow when text or chips need more room.
 - A popcorn icon paired with the theater label identifies currently playing movies
   on cards, details, group headers, and the theater-only filter. Keep the words so
   early readers can associate the picture with the label.
@@ -56,7 +57,8 @@ saved state.
   "Show me." The theater button toggles independently and can combine with a rating.
 - Date headers group the feed and carry a count/status pill.
 - Detail uses native Shell navigation, poster-first content, trailer handoff,
-  read-aloud, favorite, and a tappable-word story.
+  read-aloud, favorite, and a tappable-word story. Closing a trailer restores the detail
+  and each subsequent trailer opens in a fresh native player.
 - Loading uses skeleton blocks. Empty and error states teach the next action in plain
   language.
 

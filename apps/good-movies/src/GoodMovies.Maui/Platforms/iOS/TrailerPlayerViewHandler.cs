@@ -45,6 +45,11 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
             WebsiteDataStore = WKWebsiteDataStore.NonPersistentDataStore,
         };
         configuration.Preferences.JavaScriptCanOpenWindowsAutomatically = false;
+        // iPadOS defaults to Desktop mode and plays embeds inline inside the hidden WebView.
+        if (configuration.DefaultWebpagePreferences is { } webpagePreferences)
+        {
+            webpagePreferences.PreferredContentMode = WKContentMode.Mobile;
+        }
         _scriptMessageHandler = new TrailerScriptMessageHandler(HandlePlayerMessage);
         configuration.UserContentController.AddScriptMessageHandler(
             _scriptMessageHandler,
@@ -110,6 +115,15 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
     {
         long loadVersion = ++_loadVersion;
         CancelLoadTimeout();
+        if (uri is null)
+        {
+            _presentationActive = false;
+            _navigationDelegate?.ClearNavigations();
+            webView.StopLoading();
+            DeactivatePlaybackAudioSession();
+            return;
+        }
+
         webView.StopLoading();
         if (!YouTubeTrailerUri.TryGetTrustedVideoKey(uri, out string videoKey))
         {
@@ -174,9 +188,12 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
                 + "window.goodMoviesPlayerPlayingReported = false;"
                 + "window.goodMoviesPlayerEndedReported = false;"
                 + "var player = document.getElementById('movie_player');"
-                + "if (player && player.stopVideo) { player.stopVideo(); }",
+                + "if (player && player.stopVideo) { player.stopVideo(); }"
+                + "document.querySelectorAll('video').forEach(function(video) { video.pause(); });",
             null!
         );
+        webView.SetAllMediaPlaybackSuspended(true, null);
+        webView.CloseAllMediaPresentations(null);
         DeactivatePlaybackAudioSession();
     }
 
@@ -218,7 +235,10 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
             return;
         }
 
-        if (playerEvent.SequenceEqual("presentation:inline") && _presentationActive)
+        if (
+            playerEvent.SequenceEqual("fullscreen:ended")
+            || (playerEvent.SequenceEqual("presentation:inline") && _presentationActive)
+        )
         {
             _presentationActive = false;
             VirtualView.ReportPresentationEnded();
@@ -313,7 +333,11 @@ public sealed class TrailerPlayerViewHandler : ViewHandler<TrailerPlayerView, WK
                   notifyNative('presentation:fullscreen');
                 });
                 video.addEventListener('webkitendfullscreen', function() {
-                  setTimeout(function() { reportPresentationMode(video); }, 0);
+                  setTimeout(function() {
+                    if (video.webkitPresentationMode !== 'picture-in-picture') {
+                      notifyNative('fullscreen:ended');
+                    }
+                  }, 0);
                 });
                 video.addEventListener('webkitpresentationmodechanged', function() {
                   reportPresentationMode(video);
