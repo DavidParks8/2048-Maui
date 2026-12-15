@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+  xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+  xmlns:vm="clr-namespace:ChromaSort.ViewModels;assembly=ChromaSort.ViewModels"
+  xmlns:strings="clr-namespace:ChromaSort.Maui.Resources.Strings"
+  x:Class="ChromaSort.Maui.SettingsPage"
+  x:DataType="vm:SettingsViewModel"
+  Title="{x:Static strings:AppStrings.SettingsPageTitle}"
+  SafeAreaEdges="Container"
+  Background="{AppThemeBinding Light={StaticResource NativeSettingsBackgroundLight}, Dark={StaticResource NativeSettingsBackgroundDark}}"
+>
+  <Shell.BackButtonBehavior>
+    <BackButtonBehavior Command="{Binding GoBackCommand}" />
+  </Shell.BackButtonBehavior>
+
+  <ScrollView Padding="16">
+    <VerticalStackLayout Spacing="20" MaximumWidthRequest="680" HorizontalOptions="Fill">
+      <!-- Live Accessibility Bar Preview -->
+      <VerticalStackLayout Spacing="8">
+        <Label
+          Text="{x:Static strings:AppStrings.PreviewSection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          Margin="8,0,0,0"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Border
+          StrokeThickness="0"
+          StrokeShape="RoundRectangle 26"
+          Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
+          Padding="16"
+          SemanticProperties.Description="{x:Static strings:AppStrings.PreviewAccessibilityDescription}"
+        >
+          <GraphicsView
+            x:Name="PreviewCanvas"
+            HeightRequest="112"
+            InputTransparent="True"
+            AutomationProperties.IsInAccessibleTree="False"
+          />
+        </Border>
+      </VerticalStackLayout>
+
+      <!-- Color & Visual Cues -->
+      <VerticalStackLayout Spacing="8">
+        <Label
+          Text="{x:Static strings:AppStrings.VisualAccessibilitySection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          Margin="8,0,0,0"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Border
+          StrokeThickness="0"
+          StrokeShape="RoundRectangle 26"
+          Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
+          Padding="16,4"
+        >
+          <VerticalStackLayout Spacing="0">
+            <!-- Color Palette -->
+            <FlexLayout
+              Wrap="Wrap"
+              JustifyContent="SpaceBetween"
+              AlignItems="Center"
+              Padding="0,12"
+            >
+              <Label
+                Text="{x:Static strings:AppStrings.ColorPaletteLabel}"
+                FontSize="17"
+                VerticalTextAlignment="Center"
+                Margin="0,0,12,0"
+              />
+              <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                <Picker
+                  x:Name="PalettePicker"
+                  AutomationId="PalettePicker"
+                  SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
+                  HorizontalTextAlignment="End"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                  FontSize="16"
+                  MinimumHeightRequest="44"
+                  SemanticProperties.Description="{x:Static strings:AppStrings.ColorPaletteLabel}"
+                />
+                <Path
+                  Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                  Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round"
+                  StrokeLineJoin="Round"
+                  WidthRequest="9"
+                  HeightRequest="13"
+                  VerticalOptions="Center"
+                  InputTransparent="True"
+                  AutomationProperties.IsInAccessibleTree="False"
+                />
+              </HorizontalStackLayout>
+            </FlexLayout>
+
+            <BoxView
+              HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
+              Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
+            />
+
+            <!-- Bar Patterns -->
+            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+              <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                <Label Text="{x:Static strings:AppStrings.BarPatternsLabel}" FontSize="17" />
+                <Label
+                  Text="{x:Static strings:AppStrings.BarPatternsDescription}"
+                  FontSize="14"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                />
+              </VerticalStackLayout>
+              <Switch
+                x:Name="PatternsSwitch"
+                AutomationId="PatternsSwitch"
+                Grid.Column="1"
+                IsToggled="{Binding ShowPatterns, Mode=TwoWay}"
+                HorizontalOptions="End"
+                VerticalOptions="Center"
+                SemanticProperties.Description="{x:Static strings:AppStrings.BarPatternsLabel}"
+              />
+            </Grid>
+
+            <BoxView
+              HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
+              Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
+            />
+
+            <!-- Bar Labels -->
+            <FlexLayout
+              Wrap="Wrap"
+              JustifyContent="SpaceBetween"
+              AlignItems="Center"
+              Padding="0,12"
+            >
+              <Label
+                Text="{x:Static strings:AppStrings.BarLabelsLabel}"
+                FontSize="17"
+                VerticalTextAlignment="Center"
+                Margin="0,0,12,0"
+              />
+              <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                <Picker
+                  x:Name="LabelModePicker"
+                  AutomationId="LabelModePicker"
+                  SelectedIndex="{Binding SelectedLabelModeIndex, Mode=TwoWay}"
+                  HorizontalTextAlignment="End"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                  FontSize="16"
+                  MinimumHeightRequest="44"
+                  SemanticProperties.Description="{x:Static strings:AppStrings.BarLabelsLabel}"
+                />
+                <Path
+                  Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                  Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                  StrokeThickness="1.5"
+                  StrokeLineCap="Round"
+                  StrokeLineJoin="Round"
+                  WidthRequest="9"
+                  HeightRequest="13"
+                  VerticalOptions="Center"
+                  InputTransparent="True"
+                  AutomationProperties.IsInAccessibleTree="False"
+                />
+              </HorizontalStackLayout>
+            </FlexLayout>
+
+            <BoxView
+              HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
+              Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
+            />
+
+            <!-- High Contrast Borders -->
+            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+              <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                <Label
+                  Text="{x:Static strings:AppStrings.HighContrastBordersLabel}"
+                  FontSize="17"
+                />
+                <Label
+                  Text="{x:Static strings:AppStrings.HighContrastBordersDescription}"
+                  FontSize="14"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                />
+              </VerticalStackLayout>
+              <Switch
+                x:Name="HighContrastSwitch"
+                AutomationId="HighContrastSwitch"
+                Grid.Column="1"
+                IsToggled="{Binding HighContrastBorders, Mode=TwoWay}"
+                HorizontalOptions="End"
+                VerticalOptions="Center"
+                SemanticProperties.Description="{x:Static strings:AppStrings.HighContrastBordersLabel}"
+              />
+            </Grid>
+          </VerticalStackLayout>
+        </Border>
+      </VerticalStackLayout>
+
+      <!-- Motion & Feedback -->
+      <VerticalStackLayout Spacing="8">
+        <Label
+          Text="{x:Static strings:AppStrings.SensorySection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          Margin="8,0,0,0"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Border
+          StrokeThickness="0"
+          StrokeShape="RoundRectangle 26"
+          Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
+          Padding="16,4"
+        >
+          <VerticalStackLayout Spacing="0">
+            <!-- Reduce Motion -->
+            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+              <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                <Label Text="{x:Static strings:AppStrings.ReduceMotionLabel}" FontSize="17" />
+                <Label
+                  Text="{x:Static strings:AppStrings.ReduceMotionDescription}"
+                  FontSize="14"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                />
+                <Label
+                  Text="{x:Static strings:AppStrings.OsReduceMotionActiveNotice}"
+                  IsVisible="{Binding OsReduceMotionEnabled}"
+                  FontSize="13"
+                  FontAttributes="Italic"
+                  TextColor="{AppThemeBinding Light={StaticResource AccentLight}, Dark={StaticResource AccentDark}}"
+                />
+              </VerticalStackLayout>
+              <Switch
+                x:Name="ReduceMotionSwitch"
+                AutomationId="ReduceMotionSwitch"
+                Grid.Column="1"
+                IsToggled="{Binding ReduceMotion, Mode=TwoWay}"
+                HorizontalOptions="End"
+                VerticalOptions="Center"
+                SemanticProperties.Description="{x:Static strings:AppStrings.ReduceMotionLabel}"
+              />
+            </Grid>
+
+            <BoxView
+              HeightRequest="0.5"
+              AutomationProperties.IsInAccessibleTree="False"
+              Background="{AppThemeBinding Light={StaticResource NativeSeparatorLight}, Dark={StaticResource NativeSeparatorDark}}"
+            />
+
+            <!-- Haptic Feedback -->
+            <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="12">
+              <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                <Label Text="{x:Static strings:AppStrings.HapticsLabel}" FontSize="17" />
+                <Label
+                  Text="{x:Static strings:AppStrings.HapticsDescription}"
+                  FontSize="14"
+                  TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                />
+              </VerticalStackLayout>
+              <Switch
+                x:Name="HapticsSwitch"
+                AutomationId="HapticsSwitch"
+                Grid.Column="1"
+                IsToggled="{Binding HapticsEnabled, Mode=TwoWay}"
+                HorizontalOptions="End"
+                VerticalOptions="Center"
+                SemanticProperties.Description="{x:Static strings:AppStrings.HapticsLabel}"
+              />
+            </Grid>
+          </VerticalStackLayout>
+        </Border>
+      </VerticalStackLayout>
+
+      <!-- Appearance -->
+      <VerticalStackLayout Spacing="8">
+        <Label
+          Text="{x:Static strings:AppStrings.AppearanceSection}"
+          FontSize="13"
+          TextColor="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+          Margin="8,0,0,0"
+          SemanticProperties.HeadingLevel="Level2"
+        />
+        <Border
+          StrokeThickness="0"
+          StrokeShape="RoundRectangle 26"
+          Background="{AppThemeBinding Light={StaticResource NativeSettingsCellBackgroundLight}, Dark={StaticResource NativeSettingsCellBackgroundDark}}"
+          Padding="16,4"
+        >
+          <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" AlignItems="Center" Padding="0,12">
+            <Label
+              Text="{x:Static strings:AppStrings.ThemeLabel}"
+              FontSize="17"
+              VerticalTextAlignment="Center"
+              Margin="0,0,12,0"
+            />
+            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+              <Picker
+                x:Name="AppearancePicker"
+                AutomationId="AppearancePicker"
+                SelectedIndex="{Binding SelectedAppearanceIndex, Mode=TwoWay}"
+                HorizontalTextAlignment="End"
+                TextColor="{AppThemeBinding Light={StaticResource NativeTextSecondaryLight}, Dark={StaticResource NativeTextSecondaryDark}}"
+                FontSize="16"
+                MinimumHeightRequest="44"
+                SemanticProperties.Description="{x:Static strings:AppStrings.ThemeLabel}"
+              />
+              <Path
+                Data="M1,4.5 L4.5,1 L8,4.5 M1,8.5 L4.5,12 L8,8.5"
+                Stroke="{AppThemeBinding Light={StaticResource NativeTextTertiaryLight}, Dark={StaticResource NativeTextTertiaryDark}}"
+                StrokeThickness="1.5"
+                StrokeLineCap="Round"
+                StrokeLineJoin="Round"
+                WidthRequest="9"
+                HeightRequest="13"
+                VerticalOptions="Center"
+                InputTransparent="True"
+                AutomationProperties.IsInAccessibleTree="False"
+              />
+            </HorizontalStackLayout>
+          </FlexLayout>
+        </Border>
+      </VerticalStackLayout>
+    </VerticalStackLayout>
+  </ScrollView>
+</ContentPage>

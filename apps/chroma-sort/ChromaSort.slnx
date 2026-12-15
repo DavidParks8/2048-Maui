@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src\ChromaSort.Core\ChromaSort.Core.csproj" />
+    <Project Path="src\ChromaSort.ViewModels\ChromaSort.ViewModels.csproj" />
+    <Project Path="src\ChromaSort.Maui\ChromaSort.Maui.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test\ChromaSort.Core.Tests\ChromaSort.Core.Tests.csproj" />
+    <Project Path="test\ChromaSort.ViewModels.Tests\ChromaSort.ViewModels.Tests.csproj" />
+  </Folder>
+</Solution>

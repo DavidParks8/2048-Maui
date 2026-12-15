@@ -1,0 +1,11 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>ChromaSort.Core.Tests</RootNamespace>
+    <AssemblyName>ChromaSort.Core.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ChromaSort.Core\ChromaSort.Core.csproj" />
+  </ItemGroup>
+</Project>

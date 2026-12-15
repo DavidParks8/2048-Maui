@@ -1,0 +1,16 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>ChromaSort.ViewModels.Tests</RootNamespace>
+    <AssemblyName>ChromaSort.ViewModels.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ChromaSort.Core\ChromaSort.Core.csproj" />
+    <ProjectReference Include="..\..\src\ChromaSort.ViewModels\ChromaSort.ViewModels.csproj" />
+  </ItemGroup>
+</Project>
