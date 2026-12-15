@@ -45,6 +45,9 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     private bool _isCurrentLevelCompleted;
 
     [ObservableProperty]
+    private bool _isMysteryLevel;
+
+    [ObservableProperty]
     private int _selectedTubeIndex = -1;
 
     [ObservableProperty]
@@ -181,7 +184,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 _localization.FormatSelectedAnnouncement(
                     tubeIndex + 1,
                     topLabel,
-                    tapped.TopRunLength
+                    _engine.GetExposedTopRunLength(tubeIndex)
                 )
             );
             return;
@@ -248,7 +251,8 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 move.ToStartSlot,
                 IsUndo: false,
                 result.DestinationCompleted,
-                result.IsLevelWon
+                result.IsLevelWon,
+                result.RevealedSourceSlot
             )
         );
 
@@ -421,6 +425,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         CurrentSeed = _engine.Seed;
         LevelTitle = _localization.FormatLevelTitle(_engine.Seed);
         IsCurrentLevelCompleted = _progressStore.IsCompleted(_engine.Seed);
+        IsMysteryLevel = _engine.HasHiddenBars;
         IsLevelCleared = _engine.IsWon;
         LevelClearedSummary = IsLevelCleared
             ? _localization.FormatLevelClearedSummary(_engine.Seed, _engine.MoveCount)
@@ -429,7 +434,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         Tubes.Clear();
         for (int i = 0; i < _engine.TubeCount; i++)
         {
-            Tubes.Add(new TubeViewModel(i, _engine.GetTube(i)));
+            Tubes.Add(new TubeViewModel(i, _engine.GetTube(i), _engine.GetHiddenCount(i)));
         }
 
         UpdateCommandFlagsAndCounters();
@@ -447,7 +452,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         MoveCount = _engine.MoveCount;
         MovesText = _localization.FormatMovesCount(_engine.MoveCount);
         LevelHeaderSemanticDescription =
-            $"{_localization.FormatLevelTileDescription(_engine.Seed, IsCurrentLevelCompleted, isCurrent: false)}, {MovesText}";
+            $"{_localization.FormatLevelTileDescription(_engine.Seed, IsCurrentLevelCompleted, isCurrent: false, isMystery: IsMysteryLevel)}, {MovesText}";
         CanUndo = _engine.CanUndo && !IsLevelCleared;
         CanReset = _engine.MoveCount > 0 || IsLevelCleared;
         CanRequestHint = !IsLevelCleared;
@@ -508,6 +513,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         {
             TubeViewModel vm = Tubes[i];
             Tube state = _engine.GetTube(i);
+            int hiddenCount = _engine.GetHiddenCount(i);
             bool isSelected = i == SelectedTubeIndex;
             bool isHintSource = i == _hintFromTube;
             bool isHintDestination = i == _hintToTube;
@@ -516,9 +522,14 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
                 && i != SelectedTubeIndex
                 && _engine.CanMove(SelectedTubeIndex, i, out _);
 
-            if (forceVisualRefresh || !vm.HasCachedBaseDescription || vm.State != state)
+            if (
+                forceVisualRefresh
+                || !vm.HasCachedBaseDescription
+                || vm.State != state
+                || vm.HiddenCount != hiddenCount
+            )
             {
-                vm.CachedBaseDescription = BuildTubeDescription(i + 1, state);
+                vm.CachedBaseDescription = BuildTubeDescription(i + 1, state, hiddenCount);
                 vm.HasCachedBaseDescription = true;
             }
 
@@ -546,6 +557,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
 
             vm.ApplyPresentation(
                 state,
+                hiddenCount,
                 isSelected,
                 isHintSource,
                 isHintDestination,
@@ -556,26 +568,26 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         }
     }
 
-    private string BuildTubeDescription(int tubeNumber, Tube tube)
+    private string BuildTubeDescription(int tubeNumber, Tube tube, int hiddenCount)
     {
         if (tube.IsEmpty)
         {
             return _localization.FormatTubeEmpty(tubeNumber);
         }
 
-        if (tube.IsComplete)
+        if (tube.IsComplete && hiddenCount == 0)
         {
             return _localization.FormatTubeComplete(tubeNumber, FormatColorLabel(tube.TopColor));
         }
 
-        // Describe bars top-to-bottom grouping adjacent identical bars for crisp VoiceOver reading.
+        // Describe only exposed bars top-to-bottom so VoiceOver never leaks hidden colors.
         _descriptionBuilder.Clear();
         int idx = tube.Count - 1;
-        while (idx >= 0)
+        while (idx >= hiddenCount)
         {
             byte color = tube[idx];
             int run = 1;
-            while (idx - run >= 0 && tube[idx - run] == color)
+            while (idx - run >= hiddenCount && tube[idx - run] == color)
             {
                 run++;
             }
@@ -596,6 +608,16 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
             }
 
             idx -= run;
+        }
+
+        if (hiddenCount > 0)
+        {
+            if (_descriptionBuilder.Length > 0)
+            {
+                _descriptionBuilder.Append(", ");
+            }
+
+            _descriptionBuilder.Append(_localization.FormatHiddenBarsSummary(hiddenCount));
         }
 
         return _localization.FormatTubeContents(
@@ -623,6 +645,13 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
             move.FromTube + 1,
             move.ToTube + 1
         );
+
+        if (result.RevealedSourceSlot >= 0)
+        {
+            string revealedLabel = FormatColorLabel(result.RevealedSourceColor);
+            announcement =
+                $"{announcement} {_localization.FormatBarRevealedAnnouncement(revealedLabel, move.FromTube + 1)}";
+        }
 
         if (result.DestinationCompleted)
         {

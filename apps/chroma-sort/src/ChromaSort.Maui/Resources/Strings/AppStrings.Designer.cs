@@ -50,6 +50,7 @@ public static class AppStrings
     public static string MovesCountFormat => Get(nameof(MovesCountFormat));
     public static string MovesCountSingular => Get(nameof(MovesCountSingular));
     public static string CompletedBadgeText => Get(nameof(CompletedBadgeText));
+    public static string MysteryBadgeText => Get(nameof(MysteryBadgeText));
 
     public static string LevelClearedTitle => Get(nameof(LevelClearedTitle));
     public static string LevelClearedSummaryFormat => Get(nameof(LevelClearedSummaryFormat));
@@ -75,6 +76,7 @@ public static class AppStrings
         Get(nameof(LevelTileCompletedWithMovesSuffixFormat));
     public static string LevelTileCurrentSuffix => Get(nameof(LevelTileCurrentSuffix));
     public static string LevelTileLockedSuffix => Get(nameof(LevelTileLockedSuffix));
+    public static string LevelTileMysterySuffix => Get(nameof(LevelTileMysterySuffix));
 
     public static string SettingsPageTitle => Get(nameof(SettingsPageTitle));
     public static string PreviewSection => Get(nameof(PreviewSection));
@@ -124,6 +126,8 @@ public static class AppStrings
     public static string TubeEmptyFormat => Get(nameof(TubeEmptyFormat));
     public static string TubeCompleteFormat => Get(nameof(TubeCompleteFormat));
     public static string TubeContentsFormat => Get(nameof(TubeContentsFormat));
+    public static string HiddenBarSingular => Get(nameof(HiddenBarSingular));
+    public static string HiddenBarsCountFormat => Get(nameof(HiddenBarsCountFormat));
     public static string TubeSelectedPrefixFormat => Get(nameof(TubeSelectedPrefixFormat));
     public static string TubeHintSourcePrefixFormat => Get(nameof(TubeHintSourcePrefixFormat));
     public static string TubeHintDestPrefixFormat => Get(nameof(TubeHintDestPrefixFormat));
@@ -137,6 +141,7 @@ public static class AppStrings
     public static string AnnounceDeselectedFormat => Get(nameof(AnnounceDeselectedFormat));
     public static string AnnounceMoveSingleFormat => Get(nameof(AnnounceMoveSingleFormat));
     public static string AnnounceMoveMultipleFormat => Get(nameof(AnnounceMoveMultipleFormat));
+    public static string AnnounceBarRevealedFormat => Get(nameof(AnnounceBarRevealedFormat));
     public static string AnnounceTubeCompletedFormat => Get(nameof(AnnounceTubeCompletedFormat));
     public static string AnnounceInvalidFullFormat => Get(nameof(AnnounceInvalidFullFormat));
     public static string AnnounceInvalidMismatchFormat => Get(nameof(AnnounceInvalidMismatchFormat));

@@ -16,7 +16,9 @@ public readonly record struct MoveRecord(
     byte Color,
     int Count,
     int FromStartSlot,
-    int ToStartSlot
+    int ToStartSlot,
+    byte PreviousFromHiddenCount = 0,
+    byte PreviousToHiddenCount = 0
 );
 
 public readonly record struct MoveResult(
@@ -24,5 +26,7 @@ public readonly record struct MoveResult(
     MoveRecord Move,
     MoveFailureReason FailureReason,
     bool DestinationCompleted,
-    bool IsLevelWon
+    bool IsLevelWon,
+    int RevealedSourceSlot = -1,
+    byte RevealedSourceColor = 0
 );

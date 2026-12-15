@@ -599,5 +599,68 @@ public sealed class GameAndSubViewModelTests
         LevelTileItem lockedTile = levelsVm.Levels.Single(item => item.Seed == 57);
         Assert.IsTrue(lockedTile.IsLocked);
         Assert.IsFalse(lockedTile.HasMovesBadge);
+        Assert.IsFalse(lockedTile.IsMystery);
+
+        // Every 4th level (e.g., 56) is flagged as a Mystery level; others (55, 57) are not.
+        Assert.IsTrue(unlockedIncompleteTile.IsMystery);
+        StringAssert.Contains(unlockedIncompleteTile.SemanticDescription, "mystery");
+        Assert.IsFalse(completedTile.IsMystery);
+    }
+
+    [TestMethod]
+    public void GameViewModel_MysteryLevel_HidesColorsFromSemanticsRevealsOnExposureAndRehidesOnUndo()
+    {
+        // Tube 0: [2, 1, 0, 0] -> top is Color0, slot 2 is Color0 (hidden), slots 0..1 are Color2/Color1 (hidden).
+        LevelDefinition mystery = new(
+            Seed: 4,
+            ColorCount: 3,
+            InitialTubes:
+            [
+                Tube.FromColors([2, 1, 0, 0]),
+                Tube.FromColors([0, 0, 1, 1]),
+                Tube.FromColors([1, 2, 2, 2]),
+                Tube.Empty,
+                Tube.Empty,
+            ],
+            HasHiddenBars: true
+        );
+        var (game, _, _, _, screenReader, _, _, _, _) = CreateFixture(
+            initialEngine: new ChromaSortGameEngine(mystery)
+        );
+        using var _ = game;
+
+        Assert.IsTrue(game.IsMysteryLevel);
+        StringAssert.Contains(game.LevelHeaderSemanticDescription, "mystery");
+
+        // Initial Tube 0 description shows ONLY top Color0 and "3 hidden" — never leaks Color1 or Color2!
+        TubeViewModel t0 = game.Tubes[0];
+        Assert.AreEqual(3, t0.HiddenCount);
+        Assert.AreEqual(1, t0.ExposedTopRunLength);
+        StringAssert.Contains(t0.SemanticDescription, "Color0");
+        StringAssert.Contains(t0.SemanticDescription, "3 hidden");
+        Assert.IsFalse(t0.SemanticDescription.Contains("Color1"));
+        Assert.IsFalse(t0.SemanticDescription.Contains("Color2"));
+
+        // Selecting Tube 0 announces 1 exposed bar (NOT 2, even though hidden slot 2 is also Color0).
+        game.TapTubeCommand.Execute(0);
+        screenReader.Received().Announce("Selected Tube 1, Color0.");
+
+        List<BarMoveAnimationEventArgs> moveEvents = [];
+        game.MoveAnimated += (_, e) => moveEvents.Add(e);
+
+        // Moving Color0 -> Tube 3 exposes slot 2 (Color0), triggers reveal event & announcement!
+        game.TapTubeCommand.Execute(3);
+        Assert.HasCount(1, moveEvents);
+        Assert.AreEqual(2, moveEvents[0].RevealedSourceSlot);
+        Assert.AreEqual(2, t0.HiddenCount);
+        StringAssert.Contains(t0.SemanticDescription, "2 hidden");
+        screenReader
+            .Received()
+            .Announce(Arg.Is<string>(s => s.Contains("Revealed Color0 in Tube 1.")));
+
+        // Undo re-hides slot 2 and refreshes cached semantic description back to "3 hidden".
+        game.UndoCommand.Execute(null);
+        Assert.AreEqual(3, t0.HiddenCount);
+        StringAssert.Contains(t0.SemanticDescription, "3 hidden");
     }
 }

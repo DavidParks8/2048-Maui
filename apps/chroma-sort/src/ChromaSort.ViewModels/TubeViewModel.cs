@@ -10,6 +10,11 @@ public sealed class TubeViewModel
 
     public Tube State { get; private set; }
 
+    public int HiddenCount { get; private set; }
+
+    public int ExposedTopRunLength =>
+        State.IsEmpty ? 0 : Math.Min(State.TopRunLength, State.Count - HiddenCount);
+
     public bool IsSelected { get; private set; }
 
     public bool IsComplete { get; private set; }
@@ -32,15 +37,17 @@ public sealed class TubeViewModel
     /// </summary>
     public event EventHandler<bool>? PresentationUpdated;
 
-    public TubeViewModel(int index, Tube initialState)
+    public TubeViewModel(int index, Tube initialState, int initialHiddenCount = 0)
     {
         Index = index;
         State = initialState;
-        IsComplete = initialState.IsComplete;
+        HiddenCount = initialHiddenCount;
+        IsComplete = initialState.IsComplete && initialHiddenCount == 0;
     }
 
     internal void ApplyPresentation(
         Tube state,
+        int hiddenCount,
         bool isSelected,
         bool isHintSource,
         bool isHintDestination,
@@ -50,11 +57,12 @@ public sealed class TubeViewModel
     )
     {
         bool selectionChanged = IsSelected != isSelected;
-        bool isComplete = state.IsComplete;
+        bool isComplete = state.IsComplete && hiddenCount == 0;
 
         bool visualChanged =
             forceVisualRefresh
             || State != state
+            || HiddenCount != hiddenCount
             || selectionChanged
             || IsComplete != isComplete
             || IsHintSource != isHintSource
@@ -68,6 +76,7 @@ public sealed class TubeViewModel
         }
 
         State = state;
+        HiddenCount = hiddenCount;
         IsSelected = isSelected;
         IsComplete = isComplete;
         IsHintSource = isHintSource;

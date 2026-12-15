@@ -15,6 +15,7 @@ public sealed class TubeView : ContentView
 {
     private const string LiftAnimationName = "TubeLift";
     private const string CompletePopAnimationName = "TubeCompletePop";
+    private const string RevealAnimationName = "TubeBarReveal";
     private const float RimTopReserve = 12f;
 
     private readonly Border _frame;
@@ -35,6 +36,8 @@ public sealed class TubeView : ContentView
     private int _hiddenTopBarsCount;
     private float _liftProgress;
     private bool _wasSelected;
+    private int _revealSlot = -1;
+    private float _revealProgress = 1f;
 
     public bool IsComplete => _viewModel?.IsComplete == true;
 
@@ -88,6 +91,8 @@ public sealed class TubeView : ContentView
         _hiddenTopBarsCount = 0;
         _wasSelected = viewModel.IsSelected;
         _liftProgress = viewModel.IsSelected ? 1f : 0f;
+        _revealSlot = -1;
+        _revealProgress = 1f;
         _lastBackgroundColor = null;
         _lastStrokeColor = null;
         _lastStrokeThickness = -1;
@@ -118,8 +123,58 @@ public sealed class TubeView : ContentView
 
         this.AbortAnimation(LiftAnimationName);
         this.AbortAnimation(CompletePopAnimationName);
+        CancelReveal();
         TranslationX = 0;
         Scale = 1;
+    }
+
+    public void PlayBarReveal(int slotIndex, bool reduceMotion)
+    {
+        this.AbortAnimation(RevealAnimationName);
+        if (reduceMotion || slotIndex < 0 || slotIndex >= Tube.Capacity)
+        {
+            _revealSlot = -1;
+            _revealProgress = 1f;
+            _canvasView.Invalidate();
+            return;
+        }
+
+        _revealSlot = slotIndex;
+        _revealProgress = 0f;
+        _canvasView.Invalidate();
+
+        Animation reveal = new(
+            v =>
+            {
+                _revealProgress = (float)v;
+                _canvasView.Invalidate();
+            },
+            0,
+            1,
+            Easing.CubicOut
+        );
+        reveal.Commit(
+            this,
+            RevealAnimationName,
+            length: 220,
+            finished: (_, _) =>
+            {
+                _revealSlot = -1;
+                _revealProgress = 1f;
+                _canvasView.Invalidate();
+            }
+        );
+    }
+
+    public void CancelReveal()
+    {
+        this.AbortAnimation(RevealAnimationName);
+        if (_revealSlot >= 0)
+        {
+            _revealSlot = -1;
+            _revealProgress = 1f;
+            _canvasView.Invalidate();
+        }
     }
 
     public void SetHiddenTopBarsCount(int count)
@@ -315,8 +370,9 @@ public sealed class TubeView : ContentView
 
             canvas.RestoreState();
 
-            // Determine which top bars lift upward when selected.
-            int topRun = state.TopRunLength;
+            // Determine which exposed top bars lift upward when selected (never lift hidden bars).
+            int hiddenCount = owner._viewModel.HiddenCount;
+            int topRun = owner._viewModel.ExposedTopRunLength;
             int liftStartSlot =
                 owner._liftProgress > 0.001f ? Math.Max(0, state.Count - topRun) : Tube.Capacity;
             float liftOffset = owner._liftProgress * 8f;
@@ -334,7 +390,25 @@ public sealed class TubeView : ContentView
                     );
                 }
 
-                BarPatternDrawer.DrawBar(canvas, barRect, state[slot], settings, isDark);
+                if (slot < hiddenCount)
+                {
+                    BarPatternDrawer.DrawHiddenBar(canvas, barRect, settings, isDark);
+                }
+                else if (slot == owner._revealSlot && owner._revealProgress < 1f)
+                {
+                    DrawFlippingBar(
+                        canvas,
+                        barRect,
+                        state[slot],
+                        owner._revealProgress,
+                        settings,
+                        isDark
+                    );
+                }
+                else
+                {
+                    BarPatternDrawer.DrawBar(canvas, barRect, state[slot], settings, isDark);
+                }
             }
 
             // Calm non-color-only checkmark badge at top-right rim when tube is complete.
@@ -347,6 +421,51 @@ public sealed class TubeView : ContentView
             if (owner._viewModel.IsHintSource || owner._viewModel.IsHintDestination)
             {
                 DrawHintBadge(canvas, dirtyRect, owner._viewModel.IsHintSource, isDark);
+            }
+        }
+
+        private static void DrawFlippingBar(
+            ICanvas canvas,
+            RectF barRect,
+            byte colorId,
+            float progress,
+            ChromaSortSettings settings,
+            bool isDark
+        )
+        {
+            const float midPoint = 0.45f;
+            bool showingHidden = progress < midPoint;
+            float scaleY = showingHidden
+                ? 1f - ((progress / midPoint) * 0.92f)
+                : 0.08f + (((progress - midPoint) / (1f - midPoint)) * 0.92f);
+
+            float scaledH = MathF.Max(2f, barRect.Height * scaleY);
+            RectF flipRect = new(
+                barRect.X,
+                barRect.Center.Y - (scaledH * 0.5f),
+                barRect.Width,
+                scaledH
+            );
+
+            if (showingHidden)
+            {
+                BarPatternDrawer.DrawHiddenBar(canvas, flipRect, settings, isDark);
+                return;
+            }
+
+            BarPatternDrawer.DrawBar(canvas, flipRect, colorId, settings, isDark);
+
+            // Subtle white sheen pulse as the newly revealed bar settles in.
+            float phase = (progress - midPoint) / (1f - midPoint);
+            float sheenAlpha = (1f - phase) * 0.35f;
+            if (sheenAlpha > 0.02f)
+            {
+                float radius = MathF.Min(11f, flipRect.Height * 0.34f);
+                canvas.SaveState();
+                canvas.Alpha = sheenAlpha;
+                canvas.FillColor = Colors.White;
+                canvas.FillRoundedRectangle(flipRect, radius);
+                canvas.RestoreState();
             }
         }
 

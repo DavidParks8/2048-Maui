@@ -10,9 +10,13 @@ public sealed class ChromaSortGameEngine
 
     private readonly Tube[] _initialTubes;
     private readonly Tube[] _tubes;
+    private readonly byte[] _initialHiddenCounts;
+    private readonly byte[] _hiddenCounts;
     private readonly List<MoveRecord> _history = [];
 
     public long Seed { get; }
+
+    public bool HasHiddenBars { get; }
 
     public int TubeCount => _tubes.Length;
 
@@ -33,13 +37,26 @@ public sealed class ChromaSortGameEngine
         }
 
         Seed = level.Seed;
+        HasHiddenBars = level.HasHiddenBars;
         _initialTubes = [.. level.InitialTubes];
         _tubes = [.. level.InitialTubes];
+        _initialHiddenCounts = new byte[_tubes.Length];
+        _hiddenCounts = new byte[_tubes.Length];
+        LevelGenerator.FillInitialHiddenCounts(_tubes, HasHiddenBars, _initialHiddenCounts);
+        Array.Copy(_initialHiddenCounts, _hiddenCounts, _hiddenCounts.Length);
     }
 
     public static ChromaSortGameEngine FromSeed(long seed) => new(LevelGenerator.Generate(seed));
 
     public Tube GetTube(int index) => _tubes[index];
+
+    public int GetHiddenCount(int index) => _hiddenCounts[index];
+
+    public int GetExposedTopRunLength(int index)
+    {
+        Tube tube = _tubes[index];
+        return tube.IsEmpty ? 0 : Math.Min(tube.TopRunLength, tube.Count - _hiddenCounts[index]);
+    }
 
     public bool CanMove(int fromTube, int toTube, out MoveFailureReason reason)
     {
@@ -88,30 +105,54 @@ public sealed class ChromaSortGameEngine
 
         Tube source = _tubes[fromTube];
         Tube dest = _tubes[toTube];
+        byte prevFromHidden = _hiddenCounts[fromTube];
+        byte prevToHidden = _hiddenCounts[toTube];
 
         byte color = source.TopColor;
-        int moveCount = Math.Min(source.TopRunLength, dest.FreeSlots);
+        int exposedRun = Math.Min(source.TopRunLength, source.Count - prevFromHidden);
+        int moveCount = Math.Min(exposedRun, dest.FreeSlots);
         int fromStartSlot = source.Count - moveCount;
         int toStartSlot = dest.Count;
 
         Tube nextSource = source.Pop(moveCount);
         Tube nextDest = dest.Push(color, moveCount);
 
+        byte nextFromHidden =
+            nextSource.Count > 0 && nextSource.Count == prevFromHidden
+                ? (byte)(prevFromHidden - 1)
+                : prevFromHidden;
+        byte nextToHidden = nextDest.IsComplete ? (byte)0 : prevToHidden;
+
         _tubes[fromTube] = nextSource;
         _tubes[toTube] = nextDest;
+        _hiddenCounts[fromTube] = nextFromHidden;
+        _hiddenCounts[toTube] = nextToHidden;
 
-        MoveRecord record = new(fromTube, toTube, color, moveCount, fromStartSlot, toStartSlot);
+        MoveRecord record = new(
+            fromTube,
+            toTube,
+            color,
+            moveCount,
+            fromStartSlot,
+            toStartSlot,
+            prevFromHidden,
+            prevToHidden
+        );
         _history.Add(record);
 
         bool destinationCompleted = !dest.IsComplete && nextDest.IsComplete;
         bool isLevelWon = IsWon;
+        int revealedSlot = nextFromHidden < prevFromHidden ? nextSource.Count - 1 : -1;
+        byte revealedColor = revealedSlot >= 0 ? nextSource.TopColor : (byte)0;
 
         return new MoveResult(
             true,
             record,
             MoveFailureReason.None,
             destinationCompleted,
-            isLevelWon
+            isLevelWon,
+            revealedSlot,
+            revealedColor
         );
     }
 
@@ -129,6 +170,8 @@ public sealed class ChromaSortGameEngine
 
         _tubes[last.ToTube] = _tubes[last.ToTube].Pop(last.Count);
         _tubes[last.FromTube] = _tubes[last.FromTube].Push(last.Color, last.Count);
+        _hiddenCounts[last.FromTube] = last.PreviousFromHiddenCount;
+        _hiddenCounts[last.ToTube] = last.PreviousToHiddenCount;
 
         undoneMove = last;
         return true;
@@ -137,12 +180,13 @@ public sealed class ChromaSortGameEngine
     public void Reset()
     {
         Array.Copy(_initialTubes, _tubes, _initialTubes.Length);
+        Array.Copy(_initialHiddenCounts, _hiddenCounts, _initialHiddenCounts.Length);
         _history.Clear();
     }
 
     /// <summary>
     /// Returns true if at least one productive legal move exists (excluding pointless swaps
-    /// of a monochrome tube into an empty tube or moves out of completed tubes).
+    /// of a fully-revealed monochrome tube into an empty tube or moves out of completed tubes).
     /// </summary>
     public bool HasAnyProductiveMove()
     {
@@ -155,7 +199,7 @@ public sealed class ChromaSortGameEngine
             }
 
             byte color = source.TopColor;
-            bool sourceMonochrome = source.IsMonochrome;
+            bool sourceMonochrome = _hiddenCounts[from] == 0 && source.IsMonochrome;
 
             for (int to = 0; to < _tubes.Length; to++)
             {
@@ -188,7 +232,7 @@ public sealed class ChromaSortGameEngine
     }
 
     public SolverResult FindHint(int maxExpandedStates = ChromaSortSolver.DefaultHintBudget) =>
-        ChromaSortSolver.Solve(_tubes, maxExpandedStates);
+        ChromaSortSolver.Solve(_tubes, maxExpandedStates, _hiddenCounts);
 
     public GameSaveDto CreateSaveDto()
     {

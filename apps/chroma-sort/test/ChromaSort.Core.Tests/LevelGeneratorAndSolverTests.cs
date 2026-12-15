@@ -76,6 +76,9 @@ public sealed class LevelGeneratorAndSolverTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
             ChromaSortSolver.Solve(new Tube[ChromaSortSolver.MaxSupportedTubes + 1])
         );
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            ChromaSortSolver.Solve(won, hiddenCounts: [0])
+        );
 
         SplitMix64 rng = new(42);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => rng.NextInt(0));
@@ -90,15 +93,18 @@ public sealed class LevelGeneratorAndSolverTests
             seedsToCheck.Add(s);
         }
 
-        seedsToCheck.AddRange([500, 1_000, 42_042, 777_777, 999_999_990, 999_999_999]);
+        seedsToCheck.AddRange([500, 1_000, 42_042, 777_777, 999_999_990, 999_999_996, 999_999_999]);
 
         Span<int> counts = stackalloc int[Tube.MaxColorCount];
+        Span<byte> hiddenCounts = stackalloc byte[ChromaSortSolver.MaxSupportedTubes];
 
         foreach (long seed in seedsToCheck)
         {
             LevelDefinition level = LevelGenerator.Generate(seed);
             LevelSpec spec = LevelGenerator.GetSpec(seed);
 
+            Assert.AreEqual(seed >= 4 && seed % 4 == 0, spec.HasHiddenBars);
+            Assert.AreEqual(spec.HasHiddenBars, level.HasHiddenBars);
             Assert.AreEqual(
                 spec.ColorCount,
                 level.ColorCount,
@@ -133,36 +139,53 @@ public sealed class LevelGeneratorAndSolverTests
                 );
             }
 
-            SolverResult solved = ChromaSortSolver.Solve(level.InitialTubes.AsSpan());
+            Span<byte> activeHidden = hiddenCounts[..level.InitialTubes.Length];
+            LevelGenerator.FillInitialHiddenCounts(
+                level.InitialTubes.AsSpan(),
+                level.HasHiddenBars,
+                activeHidden
+            );
+            SolverResult solved = ChromaSortSolver.Solve(
+                level.InitialTubes.AsSpan(),
+                hiddenCounts: activeHidden
+            );
             Assert.AreEqual(
                 SolverStatus.Solved,
                 solved.Status,
-                $"Seed {seed} ({level.ColorCount} colors) failed to solve (status={solved.Status}, expanded={solved.ExpandedStates})."
+                $"Seed {seed} ({level.ColorCount} colors, hidden={level.HasHiddenBars}) failed to solve (status={solved.Status}, expanded={solved.ExpandedStates})."
             );
             Assert.IsNotNull(solved.FirstMove, $"Seed {seed} returned null FirstMove.");
         }
     }
 
     [TestMethod]
-    public void FindHint_FollowHintsToCompletion_WinsLevel()
+    public void FindHint_FollowHintsToCompletion_WinsStandardAndMysteryLevels()
     {
-        // Play Seed 45 (10 colors, 12 tubes) all the way to victory strictly via FindHint().
-        ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(45);
-        int safetyLimit = 120;
-
-        while (!engine.IsWon && safetyLimit-- > 0)
+        // Play Seed 45 (standard 10-color) and Seed 12 (mystery 7-color hidden-bar) strictly via FindHint().
+        foreach (long seed in new[] { 45L, 12L })
         {
-            SolverResult hint = engine.FindHint();
-            Assert.AreEqual(SolverStatus.Solved, hint.Status);
-            Assert.IsNotNull(hint.FirstMove);
+            ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(seed);
+            int safetyLimit = 140;
 
-            MoveResult move = engine.TryMove(
-                hint.FirstMove.Value.FromTube,
-                hint.FirstMove.Value.ToTube
-            );
-            Assert.IsTrue(move.Succeeded);
+            while (!engine.IsWon && safetyLimit-- > 0)
+            {
+                SolverResult hint = engine.FindHint();
+                Assert.AreEqual(SolverStatus.Solved, hint.Status, $"Seed {seed} hint failed.");
+                Assert.IsNotNull(hint.FirstMove);
+
+                MoveResult move = engine.TryMove(
+                    hint.FirstMove.Value.FromTube,
+                    hint.FirstMove.Value.ToTube
+                );
+                Assert.IsTrue(move.Succeeded);
+                Assert.AreEqual(hint.FirstMove.Value.Count, move.Move.Count);
+            }
+
+            Assert.IsTrue(engine.IsWon, $"Following hints on seed {seed} should reach victory.");
+            for (int i = 0; i < engine.TubeCount; i++)
+            {
+                Assert.AreEqual(0, engine.GetHiddenCount(i));
+            }
         }
-
-        Assert.IsTrue(engine.IsWon, "Following hints should reach victory cleanly.");
     }
 }

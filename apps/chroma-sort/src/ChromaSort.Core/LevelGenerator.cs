@@ -32,7 +32,27 @@ public static class LevelGenerator
             _ => 10,
         };
 
-        return new LevelSpec(colors, EmptyTubeCount: 2);
+        bool hasHiddenBars = seed >= 4 && seed % 4 == 0;
+        return new LevelSpec(colors, EmptyTubeCount: 2, hasHiddenBars);
+    }
+
+    internal static void FillInitialHiddenCounts(
+        ReadOnlySpan<Tube> tubes,
+        bool hasHiddenBars,
+        Span<byte> destination
+    )
+    {
+        if (!hasHiddenBars)
+        {
+            destination.Clear();
+            return;
+        }
+
+        for (int i = 0; i < tubes.Length; i++)
+        {
+            Tube tube = tubes[i];
+            destination[i] = tube.IsEmpty || tube.IsComplete ? (byte)0 : (byte)(tube.Count - 1);
+        }
     }
 
     public static LevelDefinition Generate(long seed)
@@ -45,6 +65,7 @@ public static class LevelGenerator
 
         Span<byte> barPool = stackalloc byte[spec.ColorCount * Tube.Capacity];
         Span<Tube> tubes = stackalloc Tube[spec.TotalTubeCount];
+        Span<byte> hiddenCounts = stackalloc byte[spec.TotalTubeCount];
 
         for (int attempt = 0; attempt < MaxRandomDealAttempts; attempt++)
         {
@@ -59,25 +80,33 @@ public static class LevelGenerator
                 continue;
             }
 
+            FillInitialHiddenCounts(tubes, spec.HasHiddenBars, hiddenCounts);
             SolverResult verification = ChromaSortSolver.Solve(
                 tubes,
-                ChromaSortSolver.DefaultVerifyBudget
+                ChromaSortSolver.DefaultVerifyBudget,
+                hiddenCounts
             );
 
             if (verification.Status == SolverStatus.Solved && verification.SolutionDepth >= 2)
             {
-                return new LevelDefinition(seed, spec.ColorCount, ImmutableArray.Create(tubes));
+                return new LevelDefinition(
+                    seed,
+                    spec.ColorCount,
+                    ImmutableArray.Create(tubes),
+                    spec.HasHiddenBars
+                );
             }
         }
 
         ImmutableArray<Tube> fallback = BuildVerifiedFallback(spec, ref rng);
-        return new LevelDefinition(seed, spec.ColorCount, fallback);
+        return new LevelDefinition(seed, spec.ColorCount, fallback, spec.HasHiddenBars);
     }
 
     internal static ImmutableArray<Tube> BuildVerifiedFallback(LevelSpec spec, ref SplitMix64 rng)
     {
         Span<Tube> tubes = stackalloc Tube[spec.TotalTubeCount];
         Span<byte> bars = stackalloc byte[Tube.Capacity];
+        Span<byte> hiddenCounts = stackalloc byte[spec.TotalTubeCount];
 
         // Deterministic cyclic distribution permuted per tube and verified solvable.
         for (int attempt = 0; attempt < MaxFallbackPerturbations; attempt++)
@@ -94,10 +123,12 @@ public static class LevelGenerator
             }
 
             tubes[spec.ColorCount..].Clear();
+            FillInitialHiddenCounts(tubes, spec.HasHiddenBars, hiddenCounts);
 
             SolverResult verified = ChromaSortSolver.Solve(
                 tubes,
-                ChromaSortSolver.DefaultHintBudget
+                ChromaSortSolver.DefaultHintBudget,
+                hiddenCounts
             );
             if (verified.Status == SolverStatus.Solved)
             {

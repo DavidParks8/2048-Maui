@@ -68,6 +68,7 @@ public sealed class BoardAnimationCoordinator
         for (int i = 0; i < tubes.Count; i++)
         {
             tubes[i].SetHiddenTopBarsCount(0);
+            tubes[i].CancelReveal();
             tubes[i].AbortAnimation(ShakeAnimationName);
             tubes[i].TranslationX = 0;
             tubes[i].Scale = 1;
@@ -179,6 +180,11 @@ public sealed class BoardAnimationCoordinator
         _flightActive = true;
         SyncOverlayVisibility();
         toView.SetHiddenTopBarsCount(barCount);
+
+        if (e.RevealedSourceSlot >= 0 && !e.IsUndo)
+        {
+            fromView.PlayBarReveal(e.RevealedSourceSlot, reduceMotion);
+        }
 
         const double perBarDurationMs = 230;
         const double staggerMs = 42;

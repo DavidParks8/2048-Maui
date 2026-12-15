@@ -250,9 +250,11 @@ public sealed class TubeAndEngineTests
         Assert.IsNotNull(restored);
         Assert.AreEqual(engine.Seed, restored.Seed);
         Assert.AreEqual(engine.MoveCount, restored.MoveCount);
+        Assert.AreEqual(engine.HasHiddenBars, restored.HasHiddenBars);
         for (int i = 0; i < engine.TubeCount; i++)
         {
             Assert.AreEqual(engine.GetTube(i), restored.GetTube(i));
+            Assert.AreEqual(engine.GetHiddenCount(i), restored.GetHiddenCount(i));
         }
 
         // Invalid DTOs return null or reset cleanly without throwing.
@@ -300,5 +302,77 @@ public sealed class TubeAndEngineTests
         Assert.IsNotNull(roundTripped);
         CollectionAssert.AreEqual(completed.Seeds, roundTripped.Seeds);
         CollectionAssert.AreEqual(completed.Levels, roundTripped.Levels);
+    }
+
+    [TestMethod]
+    public void HiddenBars_MoveRevealsOnlyExposedRunAutoRevealsCompleteTubeAndRollsBackOnUndoReset()
+    {
+        // Tube 0: [1, 1, 0, 0] -> top two bars match (0, 0), but slot 2 is initially hidden!
+        // Tube 1: [0, 0, 1, 1] -> top two bars match (1, 1), slot 2 initially hidden.
+        // Tube 2: Empty
+        LevelDefinition level = new(
+            Seed: 4,
+            ColorCount: 2,
+            InitialTubes:
+            [
+                Tube.FromColors([1, 1, 0, 0]),
+                Tube.FromColors([0, 0, 1, 1]),
+                Tube.Empty,
+            ],
+            HasHiddenBars: true
+        );
+        ChromaSortGameEngine engine = new(level);
+
+        Assert.IsTrue(engine.HasHiddenBars);
+        Assert.AreEqual(3, engine.GetHiddenCount(0));
+        Assert.AreEqual(3, engine.GetHiddenCount(1));
+        Assert.AreEqual(0, engine.GetHiddenCount(2));
+        Assert.AreEqual(1, engine.GetExposedTopRunLength(0));
+        Assert.AreEqual(0, engine.GetExposedTopRunLength(2));
+
+        // Move 1: Only the 1 exposed top bar (slot 3) moves, exposing slot 2 (color 0).
+        MoveResult m1 = engine.TryMove(0, 2);
+        Assert.IsTrue(m1.Succeeded);
+        Assert.AreEqual(1, m1.Move.Count);
+        Assert.AreEqual(2, engine.GetHiddenCount(0));
+        Assert.AreEqual(2, m1.RevealedSourceSlot);
+        Assert.AreEqual((byte)0, m1.RevealedSourceColor);
+
+        // Move 2: Move newly revealed color 0 (slot 2) to Tube 2, revealing slot 1 (color 1).
+        MoveResult m2 = engine.TryMove(0, 2);
+        Assert.IsTrue(m2.Succeeded);
+        Assert.AreEqual(1, m2.Move.Count);
+        Assert.AreEqual(1, engine.GetHiddenCount(0));
+        Assert.AreEqual(1, m2.RevealedSourceSlot);
+        Assert.AreEqual((byte)1, m2.RevealedSourceColor);
+
+        // Tube 0 is now [hidden 1, exposed 1]; moving to empty Tube would be productive because slot 0 is hidden!
+        ChromaSortGameEngine hiddenMono = new(
+            new LevelDefinition(4, 1, [Tube.FromColors([0, 0, 0]), Tube.Empty], HasHiddenBars: true)
+        );
+        Assert.IsTrue(hiddenMono.HasAnyProductiveMove());
+
+        // Pouring exposed 1s from Tube 1 onto Tube 0 completes Tube 0 and auto-reveals its hidden slot 0!
+        MoveResult m3 = engine.TryMove(1, 0);
+        Assert.IsTrue(m3.Succeeded);
+        Assert.AreEqual(1, engine.GetHiddenCount(0)); // not complete yet (3 of 4)
+        Assert.AreEqual(2, engine.GetHiddenCount(1)); // exposed slot 2 (color 1)
+
+        MoveResult m4 = engine.TryMove(1, 0);
+        Assert.IsTrue(m4.Succeeded);
+        Assert.IsTrue(m4.DestinationCompleted);
+        Assert.AreEqual(0, engine.GetHiddenCount(0)); // auto-revealed on completion!
+        Assert.AreEqual(1, engine.GetHiddenCount(1)); // exposed slot 1 (color 0)
+
+        // Undo m4 re-hides Tube 0's slot 0 AND Tube 1's slot 1!
+        Assert.IsTrue(engine.TryUndo(out _));
+        Assert.AreEqual(1, engine.GetHiddenCount(0));
+        Assert.AreEqual(2, engine.GetHiddenCount(1));
+
+        // Reset restores initial hidden counts.
+        engine.Reset();
+        Assert.AreEqual(3, engine.GetHiddenCount(0));
+        Assert.AreEqual(3, engine.GetHiddenCount(1));
+        Assert.AreEqual(0, engine.GetHiddenCount(2));
     }
 }

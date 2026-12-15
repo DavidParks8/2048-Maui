@@ -28,6 +28,7 @@
   <data name="MovesCountFormat" xml:space="preserve"><value>{0} moves</value></data>
   <data name="MovesCountSingular" xml:space="preserve"><value>1 move</value></data>
   <data name="CompletedBadgeText" xml:space="preserve"><value>✓</value></data>
+  <data name="MysteryBadgeText" xml:space="preserve"><value>?</value></data>
 
   <data name="LevelClearedTitle" xml:space="preserve"><value>Level Cleared</value></data>
   <data name="LevelClearedSummaryFormat" xml:space="preserve"><value>Level {0} solved in {1} moves</value></data>
@@ -51,6 +52,7 @@
   <data name="LevelTileCompletedWithMovesSuffixFormat" xml:space="preserve"><value>, completed in {0}</value></data>
   <data name="LevelTileCurrentSuffix" xml:space="preserve"><value>, current level</value></data>
   <data name="LevelTileLockedSuffix" xml:space="preserve"><value>, locked</value></data>
+  <data name="LevelTileMysterySuffix" xml:space="preserve"><value>, mystery</value></data>
 
   <data name="SettingsPageTitle" xml:space="preserve"><value>Settings</value></data>
   <data name="PreviewSection" xml:space="preserve"><value>LIVE BAR PREVIEW</value></data>
@@ -98,6 +100,8 @@
   <data name="TubeEmptyFormat" xml:space="preserve"><value>Tube {0}. Empty.</value></data>
   <data name="TubeCompleteFormat" xml:space="preserve"><value>Tube {0}. Complete, four {1}.</value></data>
   <data name="TubeContentsFormat" xml:space="preserve"><value>Tube {0}. {1} of {2} bars, top to bottom: {3}.</value></data>
+  <data name="HiddenBarSingular" xml:space="preserve"><value>1 hidden</value></data>
+  <data name="HiddenBarsCountFormat" xml:space="preserve"><value>{0} hidden</value></data>
   <data name="TubeSelectedPrefixFormat" xml:space="preserve"><value>Selected. {0}</value></data>
   <data name="TubeHintSourcePrefixFormat" xml:space="preserve"><value>Suggested source. {0}</value></data>
   <data name="TubeHintDestPrefixFormat" xml:space="preserve"><value>Suggested destination. {0}</value></data>
@@ -111,6 +115,7 @@
   <data name="AnnounceDeselectedFormat" xml:space="preserve"><value>Deselected Tube {0}.</value></data>
   <data name="AnnounceMoveSingleFormat" xml:space="preserve"><value>Moved {0} from Tube {1} to Tube {2}.</value></data>
   <data name="AnnounceMoveMultipleFormat" xml:space="preserve"><value>Moved {0} {1} bars from Tube {2} to Tube {3}.</value></data>
+  <data name="AnnounceBarRevealedFormat" xml:space="preserve"><value>Revealed {0} in Tube {1}.</value></data>
   <data name="AnnounceTubeCompletedFormat" xml:space="preserve"><value>Tube {0} complete with {1}.</value></data>
   <data name="AnnounceInvalidFullFormat" xml:space="preserve"><value>Cannot move there. Tube {0} is full.</value></data>
   <data name="AnnounceInvalidMismatchFormat" xml:space="preserve"><value>Cannot move there. Tube {0} has {1} on top.</value></data>

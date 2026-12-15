@@ -190,6 +190,7 @@ public sealed partial class LevelsViewModel : ObservableObject
             bool completed = _progressStore.IsCompleted(seed);
             bool locked = seed > maxUnlocked;
             bool current = seed == currentSeed;
+            bool isMystery = LevelGenerator.GetSpec(seed).HasHiddenBars;
             int? bestMoves = completed ? _progressStore.GetBestMoves(seed) : null;
             string movesBadgeText = bestMoves is int moves
                 ? _localization.FormatMovesCount(moves)
@@ -199,13 +200,15 @@ public sealed partial class LevelsViewModel : ObservableObject
                 completed,
                 current,
                 locked,
+                isMystery,
                 movesBadgeText,
                 _localization.FormatLevelTileDescription(
                     seed,
                     completed,
                     current,
                     bestMoves,
-                    locked
+                    locked,
+                    isMystery
                 )
             );
         }

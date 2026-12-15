@@ -80,6 +80,15 @@ public sealed class MauiLocalizationService : ILocalizationService
             topToBottomSummary
         );
 
+    public string FormatHiddenBarsSummary(int hiddenCount) =>
+        hiddenCount == 1
+            ? AppStrings.HiddenBarSingular
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                AppStrings.HiddenBarsCountFormat,
+                hiddenCount
+            );
+
     public string FormatTubeSelectedPrefix(string baseDescription) =>
         string.Format(
             CultureInfo.CurrentCulture,
@@ -155,6 +164,14 @@ public sealed class MauiLocalizationService : ILocalizationService
                 fromTube,
                 toTube
             );
+
+    public string FormatBarRevealedAnnouncement(string colorLabel, int tubeNumber) =>
+        string.Format(
+            CultureInfo.CurrentCulture,
+            AppStrings.AnnounceBarRevealedFormat,
+            colorLabel,
+            tubeNumber
+        );
 
     public string FormatTubeCompletedAnnouncement(int tubeNumber, string colorLabel) =>
         string.Format(
@@ -247,7 +264,8 @@ public sealed class MauiLocalizationService : ILocalizationService
         bool isCompleted,
         bool isCurrent,
         int? bestMoves = null,
-        bool isLocked = false
+        bool isLocked = false,
+        bool isMystery = false
     )
     {
         string text = string.Format(
@@ -255,6 +273,11 @@ public sealed class MauiLocalizationService : ILocalizationService
             AppStrings.LevelTileDescriptionFormat,
             seed
         );
+        if (isMystery)
+        {
+            text += AppStrings.LevelTileMysterySuffix;
+        }
+
         if (isCompleted)
         {
             text += bestMoves is int moves

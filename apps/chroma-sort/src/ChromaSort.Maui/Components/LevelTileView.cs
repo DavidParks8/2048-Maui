@@ -1,4 +1,5 @@
 using System.Globalization;
+using ChromaSort.Maui.Resources.Strings;
 using ChromaSort.ViewModels;
 using Microsoft.Maui.Controls.Shapes;
 
@@ -33,10 +34,12 @@ public sealed class LevelTileView : Border
     private readonly Func<bool> _getIsDark;
     private readonly SolidColorBrush _bgBrush = new(Colors.Transparent);
     private readonly SolidColorBrush _strokeBrush = new(Colors.Transparent);
+    private readonly Grid _root;
     private readonly VerticalStackLayout _stack;
     private readonly Label _seedLabel;
     private readonly Label _movesLabel;
     private Microsoft.Maui.Controls.Shapes.Path? _lockIcon;
+    private Label? _mysteryBadge;
 
     private Color? _lastBg;
     private Color? _lastStroke;
@@ -93,7 +96,9 @@ public sealed class LevelTileView : Border
             Children = { _seedLabel, _movesLabel },
         };
 
-        Content = _stack;
+        _root = new Grid { InputTransparent = true, Children = { _stack } };
+
+        Content = _root;
     }
 
     protected override void OnBindingContextChanged()
@@ -175,6 +180,37 @@ public sealed class LevelTileView : Border
         else if (_lockIcon is not null && _lockIcon.IsVisible)
         {
             _lockIcon.IsVisible = false;
+        }
+
+        if (item.IsMystery)
+        {
+            if (_mysteryBadge is null)
+            {
+                _mysteryBadge = new Label
+                {
+                    Text = AppStrings.MysteryBadgeText,
+                    FontSize = 10,
+                    FontAttributes = FontAttributes.Bold,
+                    FontAutoScalingEnabled = false,
+                    HorizontalOptions = LayoutOptions.End,
+                    VerticalOptions = LayoutOptions.Start,
+                    Margin = new Thickness(0, -4, -1, 0),
+                    InputTransparent = true,
+                };
+                AutomationProperties.SetIsInAccessibleTree(_mysteryBadge, false);
+                _root.Children.Add(_mysteryBadge);
+            }
+
+            _mysteryBadge.TextColor =
+                item.IsCurrent ? Colors.White
+                : item.IsLocked ? LockStrokeColor
+                : (isDark ? AccentDark : AccentLight);
+            _mysteryBadge.Opacity = item.IsCurrent ? 0.85 : 1.0;
+            _mysteryBadge.IsVisible = true;
+        }
+        else if (_mysteryBadge is not null && _mysteryBadge.IsVisible)
+        {
+            _mysteryBadge.IsVisible = false;
         }
     }
 

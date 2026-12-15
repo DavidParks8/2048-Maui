@@ -13,6 +13,76 @@ public static class BarPatternDrawer
     private static readonly Color SpecularHighlight = Color.FromRgba(255, 255, 255, 36);
     private static readonly Color LightModeHighContrastStroke = Color.FromArgb("#0F172A");
 
+    private static readonly Color HiddenFillDark = Color.FromArgb("#2B354B");
+    private static readonly Color HiddenFillDarkHighContrast = Color.FromArgb("#1E293B");
+    private static readonly Color HiddenFillLight = Color.FromArgb("#CBD5E1");
+    private static readonly Color HiddenFillLightHighContrast = Color.FromArgb("#E2E8F0");
+    private static readonly Color HiddenStrokeDark = Color.FromArgb("#475569");
+    private static readonly Color HiddenStrokeLight = Color.FromArgb("#94A3B8");
+    private static readonly Color HiddenInkDark = Color.FromArgb("#E2E8F0");
+    private static readonly Color HiddenInkLight = Color.FromArgb("#334155");
+
+    public static void DrawHiddenBar(
+        ICanvas canvas,
+        RectF rect,
+        ChromaSortSettings settings,
+        bool isDarkTheme,
+        float opacity = 1f
+    )
+    {
+        if (rect.Width <= 1f || rect.Height <= 1f)
+        {
+            return;
+        }
+
+        bool highContrast =
+            settings.HighContrastBorders || settings.Palette == ColorPaletteKind.HighContrast;
+        float radius = MathF.Min(11f, rect.Height * 0.34f);
+
+        canvas.SaveState();
+        canvas.Alpha = opacity;
+
+        canvas.FillColor = (isDarkTheme, highContrast) switch
+        {
+            (true, true) => HiddenFillDarkHighContrast,
+            (true, false) => HiddenFillDark,
+            (false, true) => HiddenFillLightHighContrast,
+            (false, false) => HiddenFillLight,
+        };
+        canvas.FillRoundedRectangle(rect, radius);
+
+        if (!highContrast)
+        {
+            canvas.FillColor = SpecularHighlight;
+            canvas.FillRoundedRectangle(
+                rect.X + 1f,
+                rect.Y + 1f,
+                MathF.Max(0, rect.Width - 2f),
+                MathF.Max(2f, rect.Height * 0.24f),
+                MathF.Max(1f, radius - 1f)
+            );
+        }
+
+        canvas.StrokeColor = highContrast
+            ? (isDarkTheme ? Colors.White : LightModeHighContrastStroke)
+            : (isDarkTheme ? HiddenStrokeDark : HiddenStrokeLight);
+        canvas.StrokeSize = highContrast ? 2f : 1.2f;
+        canvas.DrawRoundedRectangle(rect.Inflate(-0.75f, -0.75f), radius);
+
+        if (rect.Height >= 10f)
+        {
+            float fontSize = Math.Clamp(rect.Height * 0.56f, 11f, 20f);
+            canvas.Font = Microsoft.Maui.Graphics.Font.DefaultBold;
+            canvas.FontSize = fontSize;
+            canvas.FontColor = highContrast
+                ? (isDarkTheme ? Colors.White : LightModeHighContrastStroke)
+                : (isDarkTheme ? HiddenInkDark : HiddenInkLight);
+            canvas.DrawString("?", rect, HorizontalAlignment.Center, VerticalAlignment.Center);
+        }
+
+        canvas.RestoreState();
+    }
+
     public static void DrawBar(
         ICanvas canvas,
         RectF rect,

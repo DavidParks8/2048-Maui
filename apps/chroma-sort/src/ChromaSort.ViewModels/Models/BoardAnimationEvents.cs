@@ -11,7 +11,8 @@ public readonly record struct BarMoveAnimationEventArgs(
     int ToStartSlot,
     bool IsUndo,
     bool DestinationCompleted,
-    bool IsLevelWon
+    bool IsLevelWon,
+    int RevealedSourceSlot = -1
 );
 
 public readonly record struct InvalidMoveEventArgs(int TubeIndex, MoveFailureReason Reason);

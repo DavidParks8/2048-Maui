@@ -59,6 +59,8 @@ internal sealed class TestLocalizationService : ILocalizationService
         string topToBottomSummary
     ) => $"Tube {tubeNumber}. {count} of {capacity}: {topToBottomSummary}.";
 
+    public string FormatHiddenBarsSummary(int hiddenCount) => $"{hiddenCount} hidden";
+
     public string FormatTubeSelectedPrefix(string baseDescription) =>
         $"Selected. {baseDescription}";
 
@@ -79,12 +81,17 @@ internal sealed class TestLocalizationService : ILocalizationService
     public string FormatTubeDefaultHint() => "Double tap to select.";
 
     public string FormatSelectedAnnouncement(int tubeNumber, string topColorLabel, int runLength) =>
-        $"Selected Tube {tubeNumber}, {topColorLabel}.";
+        runLength > 1
+            ? $"Selected Tube {tubeNumber}, {runLength} {topColorLabel}."
+            : $"Selected Tube {tubeNumber}, {topColorLabel}.";
 
     public string FormatDeselectedAnnouncement(int tubeNumber) => $"Deselected Tube {tubeNumber}.";
 
     public string FormatMoveAnnouncement(int count, string colorLabel, int fromTube, int toTube) =>
         $"Moved {count} {colorLabel} from Tube {fromTube} to Tube {toTube}.";
+
+    public string FormatBarRevealedAnnouncement(string colorLabel, int tubeNumber) =>
+        $"Revealed {colorLabel} in Tube {tubeNumber}.";
 
     public string FormatTubeCompletedAnnouncement(int tubeNumber, string colorLabel) =>
         $"Tube {tubeNumber} complete!";
@@ -125,9 +132,10 @@ internal sealed class TestLocalizationService : ILocalizationService
         bool isCompleted,
         bool isCurrent,
         int? bestMoves = null,
-        bool isLocked = false
+        bool isLocked = false,
+        bool isMystery = false
     ) =>
-        $"Level {seed}{(isCompleted ? (bestMoves is int m ? $", completed in {m} moves" : ", completed") : (isLocked ? ", locked" : ""))}{(isCurrent ? ", current" : "")}";
+        $"Level {seed}{(isMystery ? ", mystery" : "")}{(isCompleted ? (bestMoves is int m ? $", completed in {m} moves" : ", completed") : (isLocked ? ", locked" : ""))}{(isCurrent ? ", current" : "")}";
 
     public string FormatInvalidSeedError(long minSeed, long maxSeed) =>
         $"Enter {minSeed} to {maxSeed}.";

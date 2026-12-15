@@ -36,7 +36,8 @@ public static class ChromaSortSolver
 
     public static SolverResult Solve(
         ReadOnlySpan<Tube> tubes,
-        int maxExpandedStates = DefaultHintBudget
+        int maxExpandedStates = DefaultHintBudget,
+        ReadOnlySpan<byte> hiddenCounts = default
     )
     {
         if (tubes.Length > MaxSupportedTubes)
@@ -52,6 +53,14 @@ public static class ChromaSortSolver
             throw new ArgumentOutOfRangeException(nameof(maxExpandedStates));
         }
 
+        if (!hiddenCounts.IsEmpty && hiddenCounts.Length != tubes.Length)
+        {
+            throw new ArgumentException(
+                "Hidden counts length must match tubes length.",
+                nameof(hiddenCounts)
+            );
+        }
+
         if (IsWon(tubes))
         {
             return new SolverResult(SolverStatus.Solved, null, 0, 0);
@@ -59,9 +68,16 @@ public static class ChromaSortSolver
 
         int tubeCount = tubes.Length;
         TubePack16 initial = default;
+        uint initialHiddenMask = 0;
         for (int i = 0; i < tubeCount; i++)
         {
-            initial[i] = tubes[i].Packed;
+            Tube tube = tubes[i];
+            initial[i] = tube.Packed;
+            if (!hiddenCounts.IsEmpty && !tube.IsEmpty && !tube.IsComplete)
+            {
+                int clamped = Math.Clamp(hiddenCounts[i], 0, tube.Count - 1);
+                initialHiddenMask |= (uint)clamped << (i * 2);
+            }
         }
 
         HashSet<CanonicalStateKey> visited = t_visited ??= new HashSet<CanonicalStateKey>(256);
@@ -71,7 +87,14 @@ public static class ChromaSortSolver
 
         try
         {
-            return SolveCore(in initial, tubeCount, maxExpandedStates, visited, queue);
+            return SolveCore(
+                in initial,
+                initialHiddenMask,
+                tubeCount,
+                maxExpandedStates,
+                visited,
+                queue
+            );
         }
         finally
         {
@@ -97,15 +120,16 @@ public static class ChromaSortSolver
 
     private static SolverResult SolveCore(
         in TubePack16 initial,
+        uint initialHiddenMask,
         int tubeCount,
         int maxExpandedStates,
         HashSet<CanonicalStateKey> visited,
         PriorityQueue<SearchNode, int> queue
     )
     {
-        visited.Add(CanonicalStateKey.Create(in initial, tubeCount));
+        visited.Add(CanonicalStateKey.Create(in initial, initialHiddenMask, tubeCount));
         queue.Enqueue(
-            new SearchNode(initial, FirstMove: null, Depth: 0),
+            new SearchNode(initial, initialHiddenMask, FirstMove: null, Depth: 0),
             ComputeHeuristic(in initial, tubeCount) * 4
         );
 
@@ -130,8 +154,9 @@ public static class ChromaSortSolver
                 }
 
                 byte color = source.TopColor;
-                int run = source.TopRunLength;
-                bool sourceIsMonochrome = run == source.Count;
+                int sourceHidden = GetHidden(current.HiddenMask, from);
+                int exposedRun = Math.Min(source.TopRunLength, source.Count - sourceHidden);
+                bool sourceIsVisibleMonochrome = sourceHidden == 0 && exposedRun == source.Count;
                 bool triedEmptyDestination = false;
 
                 for (int to = 0; to < tubeCount; to++)
@@ -149,7 +174,7 @@ public static class ChromaSortSolver
 
                     if (dest.IsEmpty)
                     {
-                        if (sourceIsMonochrome || triedEmptyDestination)
+                        if (sourceIsVisibleMonochrome || triedEmptyDestination)
                         {
                             continue;
                         }
@@ -161,7 +186,7 @@ public static class ChromaSortSolver
                         continue;
                     }
 
-                    int moveCount = Math.Min(run, dest.FreeSlots);
+                    int moveCount = Math.Min(exposedRun, dest.FreeSlots);
 
                     // Value-type copy of packed tubes avoids per-state heap array allocations.
                     TubePack16 nextTubes = current.Tubes;
@@ -169,6 +194,24 @@ public static class ChromaSortSolver
                     Tube nextDest = dest.Push(color, moveCount);
                     nextTubes[from] = nextSource.Packed;
                     nextTubes[to] = nextDest.Packed;
+
+                    int destHidden = GetHidden(current.HiddenMask, to);
+                    int nextSourceHidden =
+                        nextSource.Count > 0 && nextSource.Count == sourceHidden
+                            ? sourceHidden - 1
+                            : sourceHidden;
+                    int nextDestHidden = nextDest.IsComplete ? 0 : destHidden;
+
+                    uint nextHiddenMask = current.HiddenMask;
+                    if (nextSourceHidden != sourceHidden)
+                    {
+                        nextHiddenMask = SetHidden(nextHiddenMask, from, nextSourceHidden);
+                    }
+
+                    if (nextDestHidden != destHidden)
+                    {
+                        nextHiddenMask = SetHidden(nextHiddenMask, to, nextDestHidden);
+                    }
 
                     MoveRecord firstMove =
                         current.FirstMove
@@ -178,7 +221,9 @@ public static class ChromaSortSolver
                             color,
                             moveCount,
                             source.Count - moveCount,
-                            dest.Count
+                            dest.Count,
+                            (byte)sourceHidden,
+                            (byte)destHidden
                         );
 
                     if (IsWon(in nextTubes, tubeCount))
@@ -191,7 +236,11 @@ public static class ChromaSortSolver
                         );
                     }
 
-                    CanonicalStateKey key = CanonicalStateKey.Create(in nextTubes, tubeCount);
+                    CanonicalStateKey key = CanonicalStateKey.Create(
+                        in nextTubes,
+                        nextHiddenMask,
+                        tubeCount
+                    );
                     if (!visited.Add(key))
                     {
                         continue;
@@ -201,15 +250,33 @@ public static class ChromaSortSolver
                     int heuristic = ComputeHeuristic(in nextTubes, tubeCount);
                     int bonus = nextDest.IsComplete
                         ? -6
-                        : (!dest.IsEmpty && dest.IsMonochrome ? -2 : 0);
+                        : (!dest.IsEmpty && dest.IsMonochrome && destHidden == 0 ? -2 : 0);
+                    if (nextSourceHidden < sourceHidden)
+                    {
+                        bonus -= 1;
+                    }
 
                     int priority = nextDepth + (heuristic * 4) + bonus;
-                    queue.Enqueue(new SearchNode(nextTubes, firstMove, nextDepth), priority);
+                    queue.Enqueue(
+                        new SearchNode(nextTubes, nextHiddenMask, firstMove, nextDepth),
+                        priority
+                    );
                 }
             }
         }
 
         return new SolverResult(SolverStatus.Unsolvable, null, 0, expanded);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetHidden(uint hiddenMask, int index) =>
+        (int)((hiddenMask >> (index * 2)) & 0x3u);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint SetHidden(uint hiddenMask, int index, int value)
+    {
+        int shift = index * 2;
+        return (hiddenMask & ~(0x3u << shift)) | ((uint)(value & 0x3) << shift);
     }
 
     public static bool IsWon(ReadOnlySpan<Tube> tubes)
@@ -281,7 +348,12 @@ public static class ChromaSortSolver
         private uint _element0;
     }
 
-    private readonly record struct SearchNode(TubePack16 Tubes, MoveRecord? FirstMove, int Depth);
+    private readonly record struct SearchNode(
+        TubePack16 Tubes,
+        uint HiddenMask,
+        MoveRecord? FirstMove,
+        int Depth
+    );
 
     private readonly struct CanonicalStateKey : IEquatable<CanonicalStateKey>
     {
@@ -296,9 +368,18 @@ public static class ChromaSortSolver
             _hash = hash;
         }
 
-        public static CanonicalStateKey Create(in TubePack16 tubes, int count)
+        public static CanonicalStateKey Create(in TubePack16 tubes, uint hiddenMask, int count)
         {
             TubePack16 sorted = tubes;
+            if (hiddenMask != 0)
+            {
+                // Bits 30..31 are always zero in Tube.Packed (max encoded color is 12), so
+                // coupling each tube's 2-bit hidden count stays allocation-free across sorting.
+                for (int i = 0; i < count; i++)
+                {
+                    sorted[i] |= ((hiddenMask >> (i * 2)) & 0x3u) << 30;
+                }
+            }
 
             // Insertion sort over <= 16 inline uints with zero heap allocation.
             for (int i = 1; i < count; i++)

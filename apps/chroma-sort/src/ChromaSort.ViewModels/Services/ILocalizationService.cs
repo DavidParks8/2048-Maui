@@ -10,6 +10,7 @@ public interface ILocalizationService
     string FormatTubeEmpty(int tubeNumber);
     string FormatTubeComplete(int tubeNumber, string colorLabel);
     string FormatTubeContents(int tubeNumber, int count, int capacity, string topToBottomSummary);
+    string FormatHiddenBarsSummary(int hiddenCount);
     string FormatTubeSelectedPrefix(string baseDescription);
     string FormatTubeHintSourcePrefix(string baseDescription);
     string FormatTubeHintDestinationPrefix(string baseDescription);
@@ -20,6 +21,7 @@ public interface ILocalizationService
     string FormatSelectedAnnouncement(int tubeNumber, string topColorLabel, int runLength);
     string FormatDeselectedAnnouncement(int tubeNumber);
     string FormatMoveAnnouncement(int count, string colorLabel, int fromTube, int toTube);
+    string FormatBarRevealedAnnouncement(string colorLabel, int tubeNumber);
     string FormatTubeCompletedAnnouncement(int tubeNumber, string colorLabel);
     string FormatInvalidFullAnnouncement(int toTube);
     string FormatInvalidMismatchAnnouncement(int toTube, string destTopLabel);
@@ -38,7 +40,8 @@ public interface ILocalizationService
         bool isCompleted,
         bool isCurrent,
         int? bestMoves = null,
-        bool isLocked = false
+        bool isLocked = false,
+        bool isMystery = false
     );
     string FormatInvalidSeedError(long minSeed, long maxSeed);
     string FormatLevelLockedError(long level, long maxUnlockedLevel);
