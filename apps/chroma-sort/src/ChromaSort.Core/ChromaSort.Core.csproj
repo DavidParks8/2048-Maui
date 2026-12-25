@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>ChromaSort.Core</RootNamespace>
+    <AssemblyName>ChromaSort.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ChromaSort.Core.Tests" />
+    <InternalsVisibleTo Include="ChromaSort.ViewModels" />
+    <InternalsVisibleTo Include="ChromaSort.ViewModels.Tests" />
+  </ItemGroup>
+</Project>
