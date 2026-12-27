@@ -186,7 +186,7 @@ public sealed class ChromaSortGameEngine
 
     /// <summary>
     /// Returns true if at least one productive legal move exists (excluding pointless swaps
-    /// of a fully-revealed monochrome tube into an empty tube or moves out of completed tubes).
+    /// of a fully-revealed monochrome tube into an equal-sized empty tube or moves out of completed tubes).
     /// </summary>
     public bool HasAnyProductiveMove()
     {
@@ -216,7 +216,7 @@ public sealed class ChromaSortGameEngine
 
                 if (dest.IsEmpty)
                 {
-                    if (!sourceMonochrome)
+                    if (!sourceMonochrome || dest.Capacity != source.Capacity)
                     {
                         return true;
                     }

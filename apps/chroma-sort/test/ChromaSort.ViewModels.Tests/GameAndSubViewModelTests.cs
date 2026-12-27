@@ -60,6 +60,28 @@ public sealed class GameAndSubViewModelTests
     }
 
     [TestMethod]
+    public void MixedTubeLevel_DescribesEachTubeSizeAndSurvivesSaveRestore()
+    {
+        ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(2_001);
+        var (game, _, _, prefs, _, _, _, _, _) = CreateFixture(engine);
+        using var _ = game;
+        prefs.SetLong(GameProgressStore.KeyMaxUnlockedLevel, 2_001);
+
+        Assert.AreEqual(8, game.TallestTubeCapacity);
+        StringAssert.Contains(game.Tubes[^2].SemanticDescription, "Empty, holds 7");
+        StringAssert.Contains(game.Tubes[^1].SemanticDescription, "Empty, holds 4");
+        Assert.IsTrue(game.Tubes.Any(t => t.SemanticDescription.Contains("8 of 8")));
+
+        game.TapTubeCommand.Execute(0);
+        game.TapTubeCommand.Execute(game.Tubes.Count - 1);
+
+        ChromaSortGameEngine restored = new GameProgressStore(prefs).LoadOrCreateInitialGame();
+        Assert.AreEqual(2_001, restored.Seed);
+        CollectionAssert.AreEqual(engine.Tubes.ToArray(), restored.Tubes.ToArray());
+        Assert.AreEqual(1, restored.MoveCount);
+    }
+
+    [TestMethod]
     public void TapTube_SelectMoveAndUndo_EmitsAnimationEventsAndAnnouncements()
     {
         var (game, _, _, _, screenReader, haptics, _, _, _) = CreateFixture();

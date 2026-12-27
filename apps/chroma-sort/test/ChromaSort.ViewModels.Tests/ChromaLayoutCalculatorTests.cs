@@ -27,6 +27,31 @@ public sealed class ChromaLayoutCalculatorTests
     }
 
     [TestMethod]
+    [DataRow(358, 660, 20)]
+    [DataRow(730, 300, 15)]
+    public void Arrange_TallestTubes_StayInsideCompactPhoneWithReadableBars(
+        double width,
+        double height,
+        double minSlotHeight
+    )
+    {
+        ChromaPageLayout layout = ChromaLayoutCalculator.Arrange(
+            new LayoutRect(0, 0, width, height),
+            fold: null,
+            tubeCount: 14,
+            headerSize: new LayoutSize(320, 56),
+            statusSize: new LayoutSize(300, 36),
+            actionsSize: new LayoutSize(320, 68),
+            tubeCapacity: 8
+        );
+        ChromaBoardGridSpec grid = layout.GridSpec;
+
+        Assert.IsLessThanOrEqualTo(layout.BoardArea.Height, grid.TotalHeight);
+        Assert.IsGreaterThanOrEqualTo(40, grid.TubeWidth);
+        Assert.IsGreaterThanOrEqualTo(minSlotHeight, grid.TubeHeight / 8);
+    }
+
+    [TestMethod]
     public void Arrange_WideOpenDuoOrTablet_SelectsSideBySideWhenTubesAreLarger()
     {
         LayoutRect bounds = new(0, 0, 960, 620);

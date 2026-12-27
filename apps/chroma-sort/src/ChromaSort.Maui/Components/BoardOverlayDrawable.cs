@@ -1,3 +1,4 @@
+using ChromaSort.Core;
 using ChromaSort.Maui.Services;
 using ChromaSort.ViewModels;
 using Microsoft.Maui.Graphics;
@@ -6,14 +7,14 @@ namespace ChromaSort.Maui.Components;
 
 /// <summary>
 /// Single pre-allocated GraphicsView overlay drawable that renders:
-/// 1) Parabolic flying bars during swaps/moves and Undo (up to 4 contiguous bars)
-/// 2) Expanding color-matched completion burst ring when a tube reaches 4 matching bars
+/// 1) Parabolic flying bars during swaps/moves and Undo (one tube's worth at most)
+/// 2) Expanding color-matched completion burst ring when a tube completes
 /// 3) Zero-allocation bar-shaped confetti burst when the level is cleared.
 /// </summary>
 public sealed class BoardOverlayDrawable(Func<ChromaSortSettings> getSettings, Func<bool> getIsDark)
     : IDrawable
 {
-    public const int MaxFlyingBars = 4;
+    public const int MaxFlyingBars = Tube.MaxCapacity;
     public const int ConfettiCount = 56;
 
     public struct FlyingBarState

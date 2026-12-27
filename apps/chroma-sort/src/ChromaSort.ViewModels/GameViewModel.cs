@@ -90,6 +90,8 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
 
     public event EventHandler? VisualSettingsChanged;
 
+    public int TallestTubeCapacity => Tubes.Max(tube => tube.State.Capacity);
+
     public GameViewModel(
         SettingsStore settingsStore,
         GameProgressStore progressStore,
@@ -572,7 +574,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
     {
         if (tube.IsEmpty)
         {
-            return _localization.FormatTubeEmpty(tubeNumber);
+            return _localization.FormatTubeEmpty(tubeNumber, tube.Capacity);
         }
 
         if (tube.IsComplete && hiddenCount == 0)
@@ -623,7 +625,7 @@ public sealed partial class GameViewModel : ObservableObject, IDisposable
         return _localization.FormatTubeContents(
             tubeNumber,
             tube.Count,
-            Tube.Capacity,
+            tube.Capacity,
             _descriptionBuilder.ToString()
         );
     }

@@ -93,7 +93,24 @@ public sealed class LevelGeneratorAndSolverTests
             seedsToCheck.Add(s);
         }
 
-        seedsToCheck.AddRange([500, 1_000, 42_042, 777_777, 999_999_990, 999_999_996, 999_999_999]);
+        seedsToCheck.AddRange([
+            500,
+            700,
+            750,
+            751,
+            900,
+            1_000,
+            1_201,
+            1_400,
+            1_801,
+            2_001,
+            2_350,
+            42_042,
+            777_777,
+            999_999_990,
+            999_999_996,
+            999_999_999,
+        ]);
 
         Span<int> counts = stackalloc int[Tube.MaxColorCount];
         Span<byte> hiddenCounts = stackalloc byte[ChromaSortSolver.MaxSupportedTubes];
@@ -103,7 +120,11 @@ public sealed class LevelGeneratorAndSolverTests
             LevelDefinition level = LevelGenerator.Generate(seed);
             LevelSpec spec = LevelGenerator.GetSpec(seed);
 
-            Assert.AreEqual(seed >= 4 && seed % 4 == 0, spec.HasHiddenBars);
+            if (seed < LevelGenerator.RampStart)
+            {
+                Assert.AreEqual(seed >= 4 && seed % 4 == 0, spec.HasHiddenBars);
+            }
+
             Assert.AreEqual(spec.HasHiddenBars, level.HasHiddenBars);
             Assert.AreEqual(
                 spec.ColorCount,
@@ -120,7 +141,7 @@ public sealed class LevelGeneratorAndSolverTests
                 $"Seed {seed} started solved."
             );
 
-            // Verify exact conservation of 4 bars per color.
+            // Verify exact conservation of bars per color.
             counts.Clear();
             foreach (Tube tube in level.InitialTubes)
             {
@@ -133,7 +154,7 @@ public sealed class LevelGeneratorAndSolverTests
             for (int c = 0; c < level.ColorCount; c++)
             {
                 Assert.AreEqual(
-                    Tube.Capacity,
+                    spec.BarsPerColor,
                     counts[c],
                     $"Seed {seed} color {c} bar count mismatch."
                 );
@@ -161,11 +182,11 @@ public sealed class LevelGeneratorAndSolverTests
     [TestMethod]
     public void FindHint_FollowHintsToCompletion_WinsStandardAndMysteryLevels()
     {
-        // Play Seed 45 (standard 10-color) and Seed 12 (mystery 7-color hidden-bar) strictly via FindHint().
-        foreach (long seed in new[] { 45L, 12L })
+        // Play standard, mystery, mixed-size and late mystery seeds strictly via FindHint().
+        foreach (long seed in new[] { 45L, 12L, 2_001L, 2_002L })
         {
             ChromaSortGameEngine engine = ChromaSortGameEngine.FromSeed(seed);
-            int safetyLimit = 140;
+            int safetyLimit = 200;
 
             while (!engine.IsWon && safetyLimit-- > 0)
             {
@@ -187,5 +208,94 @@ public sealed class LevelGeneratorAndSolverTests
                 Assert.AreEqual(0, engine.GetHiddenCount(i));
             }
         }
+    }
+
+    [TestMethod]
+    public void Generate_LevelsBeforeRamp_NeverChange()
+    {
+        // Players' saves replay moves against regenerated levels, so this hash must stay fixed.
+        ulong hash = 14695981039346656037UL;
+        for (long seed = 1; seed < LevelGenerator.RampStart; seed++)
+        {
+            LevelDefinition level = LevelGenerator.Generate(seed);
+            Add(level.ColorCount);
+            Add(level.HasHiddenBars ? 1 : 0);
+            foreach (Tube tube in level.InitialTubes)
+            {
+                Assert.AreEqual(Tube.StandardCapacity, tube.Capacity);
+                Add(tube.Count);
+                for (int slot = 0; slot < tube.Count; slot++)
+                {
+                    Add(tube[slot]);
+                }
+            }
+        }
+
+        Assert.AreEqual(0x82AFD1A45DD57409UL, hash);
+
+        void Add(int value)
+        {
+            hash ^= (byte)value;
+            hash *= 1099511628211UL;
+        }
+    }
+
+    [TestMethod]
+    public void GetSpec_FromRampStart_OnlyEverGetsHarder()
+    {
+        LevelSpec previous = LevelGenerator.GetSpec(LevelGenerator.RampStart - 10);
+        for (long seed = LevelGenerator.RampStart; seed <= 3_000; seed += 10)
+        {
+            LevelSpec spec = LevelGenerator.GetSpec(seed);
+            Assert.IsGreaterThanOrEqualTo(previous.ColorCount, spec.ColorCount);
+            Assert.IsGreaterThanOrEqualTo(previous.BarsPerColor, spec.BarsPerColor);
+            Assert.IsGreaterThanOrEqualTo(previous.ShortEmptyBy, spec.ShortEmptyBy);
+            Assert.IsGreaterThanOrEqualTo(previous.Candidates, spec.Candidates);
+            previous = spec;
+        }
+
+        Assert.AreEqual(5, LevelGenerator.GetSpec(700).BarsPerColor);
+        Assert.IsTrue(LevelGenerator.GetSpec(751).HasMixedTubes);
+        Assert.AreEqual(7, LevelGenerator.GetSpec(LevelGenerator.MaxSeed).BarsPerColor);
+    }
+
+    [TestMethod]
+    public void Generate_RampLevels_UseRequestedTubeSizesInsteadOfEasyFallback()
+    {
+        for (long seed = 901; seed < 4_000; seed += 31)
+        {
+            LevelSpec spec = LevelGenerator.GetSpec(seed);
+            ImmutableArray<Tube> tubes = LevelGenerator.Generate(seed).InitialTubes;
+
+            Assert.AreEqual(
+                spec.BarsPerColor - spec.ShortEmptyBy,
+                tubes[^1].Capacity,
+                $"Seed {seed} used the fallback."
+            );
+            Assert.AreEqual(
+                spec.HasMixedTubes ? 1 : 0,
+                tubes.Count(tube => tube.Capacity > spec.BarsPerColor),
+                $"Seed {seed} tall tube count."
+            );
+        }
+    }
+
+    [TestMethod]
+    public void Generate_WithMoreCandidates_KeepsHardestDeal()
+    {
+        long single = 0;
+        long scored = 0;
+        for (long seed = 1; seed <= 20; seed++)
+        {
+            single += Explored(new LevelSpec(10, 2));
+            scored += Explored(new LevelSpec(10, 2, Candidates: 8));
+
+            int Explored(LevelSpec spec) =>
+                ChromaSortSolver
+                    .Solve(LevelGenerator.Generate(seed, spec).InitialTubes.AsSpan())
+                    .ExpandedStates;
+        }
+
+        Assert.IsGreaterThan(single * 2, scored);
     }
 }

@@ -3,35 +3,57 @@ using System.Numerics;
 namespace ChromaSort.Core;
 
 /// <summary>
-/// Compact, immutable 4-slot tube packed into a single 32-bit unsigned integer.
+/// Compact, immutable tube packed into a single 64-bit unsigned integer.
 /// Slot 0 is the bottom of the tube; slot <see cref="Count"/> - 1 is the movable top.
-/// Each byte stores (colorId + 1), with 0 representing an empty slot.
+/// Bits 0..31 hold eight 4-bit slots storing (colorId + 1), with 0 representing an empty slot.
+/// Bits 32..35 and 36..39 hold <see cref="Capacity"/> and <see cref="BarsPerColor"/>, each XORed
+/// with <see cref="StandardCapacity"/> so the default value is an empty standard tube.
 /// </summary>
 public readonly record struct Tube
 {
-    public const int Capacity = 4;
+    public const int StandardCapacity = 4;
+    public const int MaxCapacity = 8;
     public const int MaxColorCount = 12;
 
-    public uint Packed { get; }
+    private const int CapacityShift = 32;
+    private const int BarsPerColorShift = 36;
 
-    internal Tube(uint packed)
+    public ulong Packed { get; }
+
+    internal Tube(ulong packed)
     {
         Packed = packed;
     }
 
     public static Tube Empty => default;
 
-    public static Tube FromColors(ReadOnlySpan<byte> bottomToTopColors)
+    public static Tube CreateEmpty(int capacity, int barsPerColor)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(capacity, MaxCapacity);
+        ArgumentOutOfRangeException.ThrowIfLessThan(barsPerColor, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(barsPerColor, MaxCapacity);
+        return new Tube(
+            ((ulong)(capacity ^ StandardCapacity) << CapacityShift)
+                | ((ulong)(barsPerColor ^ StandardCapacity) << BarsPerColorShift)
+        );
+    }
+
+    public static Tube FromColors(ReadOnlySpan<byte> bottomToTopColors) =>
+        Empty.Fill(bottomToTopColors);
+
+    /// <summary>Returns a tube of the same size holding exactly the given bars.</summary>
+    public Tube Fill(ReadOnlySpan<byte> bottomToTopColors)
     {
         if (bottomToTopColors.Length > Capacity)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(bottomToTopColors),
-                $"A tube holds at most {Capacity} bars."
+                $"This tube holds at most {Capacity} bars."
             );
         }
 
-        uint packed = 0;
+        ulong packed = Packed & ~(ulong)uint.MaxValue;
         for (int i = 0; i < bottomToTopColors.Length; i++)
         {
             byte color = bottomToTopColors[i];
@@ -43,17 +65,24 @@ public readonly record struct Tube
                 );
             }
 
-            packed |= (uint)(color + 1) << (i * 8);
+            packed |= (ulong)(color + 1) << (i * 4);
         }
 
         return new Tube(packed);
     }
 
-    public int Count => Packed == 0 ? 0 : (32 - BitOperations.LeadingZeroCount(Packed) + 7) >> 3;
+    private uint Bars => (uint)Packed;
 
-    public bool IsEmpty => Packed == 0;
+    public int Capacity => (int)((Packed >> CapacityShift) & 0xF) ^ StandardCapacity;
 
-    public bool IsFull => (Packed & 0xFF00_0000u) != 0;
+    /// <summary>How many bars of each color the level contains.</summary>
+    public int BarsPerColor => (int)((Packed >> BarsPerColorShift) & 0xF) ^ StandardCapacity;
+
+    public int Count => (32 - BitOperations.LeadingZeroCount(Bars) + 3) >> 2;
+
+    public bool IsEmpty => Bars == 0;
+
+    public bool IsFull => Count == Capacity;
 
     public int FreeSlots => Capacity - Count;
 
@@ -61,29 +90,17 @@ public readonly record struct Tube
     {
         get
         {
-            int count = Count;
-            if ((uint)index >= (uint)count)
+            if ((uint)index >= (uint)Count)
             {
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            return (byte)(((Packed >> (index * 8)) & 0xFFu) - 1u);
+            return (byte)(((Bars >> (index * 4)) & 0xFu) - 1u);
         }
     }
 
-    public byte TopColor
-    {
-        get
-        {
-            int count = Count;
-            if (count == 0)
-            {
-                throw new InvalidOperationException("Tube is empty.");
-            }
-
-            return (byte)(((Packed >> ((count - 1) * 8)) & 0xFFu) - 1u);
-        }
-    }
+    public byte TopColor =>
+        IsEmpty ? throw new InvalidOperationException("Tube is empty.") : this[Count - 1];
 
     public int TopRunLength
     {
@@ -95,34 +112,24 @@ public readonly record struct Tube
                 return 0;
             }
 
-            uint topEncoded = (Packed >> ((count - 1) * 8)) & 0xFFu;
+            uint topEncoded = (Bars >> ((count - 1) * 4)) & 0xFu;
             int run = 1;
-            for (int i = count - 2; i >= 0; i--)
+            while (run < count && ((Bars >> ((count - 1 - run) * 4)) & 0xFu) == topEncoded)
             {
-                if (((Packed >> (i * 8)) & 0xFFu) == topEncoded)
-                {
-                    run++;
-                }
-                else
-                {
-                    break;
-                }
+                run++;
             }
 
             return run;
         }
     }
 
-    public bool IsMonochrome
-    {
-        get
-        {
-            int count = Count;
-            return count > 0 && TopRunLength == count;
-        }
-    }
+    public bool IsMonochrome => !IsEmpty && TopRunLength == Count;
 
-    public bool IsComplete => Count == Capacity && TopRunLength == Capacity;
+    /// <summary>
+    /// True once every bar of one color is gathered here. A tube smaller than
+    /// <see cref="BarsPerColor"/> can never complete; a larger one completes with room to spare.
+    /// </summary>
+    public bool IsComplete => Count == BarsPerColor && TopRunLength == BarsPerColor;
 
     public Tube Push(byte color, int count)
     {
@@ -137,11 +144,11 @@ public readonly record struct Tube
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        uint packed = Packed;
-        uint encoded = (uint)(color + 1);
+        ulong packed = Packed;
+        ulong encoded = (ulong)(color + 1);
         for (int i = 0; i < count; i++)
         {
-            packed |= encoded << ((currentCount + i) * 8);
+            packed |= encoded << ((currentCount + i) * 4);
         }
 
         return new Tube(packed);
@@ -155,15 +162,7 @@ public readonly record struct Tube
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        int remaining = currentCount - count;
-        uint mask = remaining switch
-        {
-            0 => 0x0000_0000u,
-            1 => 0x0000_00FFu,
-            2 => 0x0000_FFFFu,
-            _ => 0x00FF_FFFFu,
-        };
-
-        return new Tube(Packed & mask);
+        ulong keep = (1UL << ((currentCount - count) * 4)) - 1;
+        return new Tube(Packed & (~(ulong)uint.MaxValue | keep));
     }
 }

@@ -54,8 +54,8 @@ public sealed class MauiLocalizationService : ILocalizationService
                 moves
             );
 
-    public string FormatTubeEmpty(int tubeNumber) =>
-        string.Format(CultureInfo.CurrentCulture, AppStrings.TubeEmptyFormat, tubeNumber);
+    public string FormatTubeEmpty(int tubeNumber, int capacity) =>
+        string.Format(CultureInfo.CurrentCulture, AppStrings.TubeEmptyFormat, tubeNumber, capacity);
 
     public string FormatTubeComplete(int tubeNumber, string colorLabel) =>
         string.Format(

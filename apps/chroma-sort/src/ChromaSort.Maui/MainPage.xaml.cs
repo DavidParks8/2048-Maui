@@ -410,7 +410,8 @@ public partial class MainPage : ContentPage
             new LayoutSize(headerMeasured.Width, headerMeasured.Height),
             new LayoutSize(statusMeasured.Width, statusMeasured.Height),
             new LayoutSize(actionsMeasured.Width, actionsMeasured.Height),
-            _lastLayoutKind
+            _lastLayoutKind,
+            _viewModel.TallestTubeCapacity
         );
         _lastLayoutKind = _currentLayout.Kind;
 
@@ -451,7 +452,12 @@ public partial class MainPage : ContentPage
             double x = rowStartX + (col * (grid.TubeWidth + grid.HorizontalGap));
             double y = startY + (row * (grid.TubeHeight + grid.VerticalGap));
 
-            SetBounds(_tubeViews[i], new LayoutRect(x, y, grid.TubeWidth, grid.TubeHeight));
+            // Shorter tubes stand on the same baseline as their row.
+            double tubeHeight = _tubeViews[i]
+                .FitToCell(grid.TubeHeight, _viewModel.TallestTubeCapacity);
+            y += grid.TubeHeight - tubeHeight;
+
+            SetBounds(_tubeViews[i], new LayoutRect(x, y, grid.TubeWidth, tubeHeight));
         }
     }
 
