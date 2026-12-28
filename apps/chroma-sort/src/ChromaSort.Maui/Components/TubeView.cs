@@ -38,6 +38,7 @@ public sealed class TubeView : ContentView
     private bool _wasSelected;
     private int _revealSlot = -1;
     private float _revealProgress = 1f;
+    private float _cellHeight;
 
     public bool IsComplete => _viewModel?.IsComplete == true;
 
@@ -131,7 +132,7 @@ public sealed class TubeView : ContentView
     public void PlayBarReveal(int slotIndex, bool reduceMotion)
     {
         this.AbortAnimation(RevealAnimationName);
-        if (reduceMotion || slotIndex < 0 || slotIndex >= Tube.Capacity)
+        if (reduceMotion || slotIndex < 0 || slotIndex >= Tube.MaxCapacity)
         {
             _revealSlot = -1;
             _revealProgress = 1f;
@@ -211,22 +212,37 @@ public sealed class TubeView : ContentView
     }
 
     /// <summary>
-    /// Returns the bar rectangle for <paramref name="slotIndex"/> (0 = bottom, 3 = top)
+    /// Sizes this tube for a board cell that exactly fits <paramref name="tallestCapacity"/> bars
+    /// and returns its height, so bars are the same size in every tube on the board.
+    /// </summary>
+    public double FitToCell(double cellHeight, int tallestCapacity)
+    {
+        _cellHeight = (float)cellHeight;
+        int missing = tallestCapacity - (_viewModel?.State.Capacity ?? tallestCapacity);
+        (float padBottom, float gap) = GetVerticalSpacing(_cellHeight);
+        float slotPitch = (_cellHeight - RimTopReserve - padBottom + gap) / tallestCapacity;
+        return cellHeight - (missing * slotPitch);
+    }
+
+    private static (float PadBottom, float Gap) GetVerticalSpacing(float cellHeight) =>
+        (MathF.Max(6f, cellHeight * 0.045f), MathF.Max(4f, cellHeight * 0.032f));
+
+    /// <summary>
+    /// Returns the bar rectangle for <paramref name="slotIndex"/> (0 = bottom)
     /// in this TubeView's local coordinate space.
     /// </summary>
     public RectF GetSlotRectLocal(int slotIndex, float width, float height)
     {
         float padX = MathF.Max(5f, width * 0.09f);
-        float padBottom = MathF.Max(6f, height * 0.045f);
+        (float padBottom, float gap) = GetVerticalSpacing(_cellHeight > 0 ? _cellHeight : height);
         float padTop = RimTopReserve;
-        float gap = MathF.Max(4f, height * 0.032f);
+        int capacity = _viewModel?.State.Capacity ?? Tube.StandardCapacity;
 
-        float usableH = MathF.Max(16f, height - padTop - padBottom - (gap * (Tube.Capacity - 1)));
-        float barH = usableH / Tube.Capacity;
+        float usableH = MathF.Max(16f, height - padTop - padBottom - (gap * (capacity - 1)));
+        float barH = usableH / capacity;
         float barW = MathF.Max(12f, width - (padX * 2f));
 
-        // Slot 0 rests at the bottom; slot 3 is at the top.
-        int fromTop = (Tube.Capacity - 1) - slotIndex;
+        int fromTop = (capacity - 1) - slotIndex;
         float y = padTop + (fromTop * (barH + gap));
         return new RectF(padX, y, barW, barH);
     }
@@ -354,14 +370,14 @@ public sealed class TubeView : ContentView
             Tube state = owner._viewModel.State;
             int visibleCount = Math.Max(0, state.Count - owner._hiddenTopBarsCount);
 
-            // Subtle dashed outlines for empty slots so tube capacity (4) reads clearly.
+            // Subtle dashed outlines for empty slots so tube capacity reads clearly.
             Color emptyStroke = ChromaPaletteProvider.GetEmptySlotStroke(isDark, highContrast);
             canvas.SaveState();
             canvas.StrokeColor = emptyStroke;
             canvas.StrokeSize = highContrast ? 1.5f : 1f;
             canvas.StrokeDashPattern = EmptySlotDash;
 
-            for (int slot = visibleCount; slot < Tube.Capacity; slot++)
+            for (int slot = visibleCount; slot < state.Capacity; slot++)
             {
                 RectF emptyRect = owner.GetSlotRectLocal(slot, dirtyRect.Width, dirtyRect.Height);
                 float r = MathF.Min(11f, emptyRect.Height * 0.34f);
@@ -374,7 +390,7 @@ public sealed class TubeView : ContentView
             int hiddenCount = owner._viewModel.HiddenCount;
             int topRun = owner._viewModel.ExposedTopRunLength;
             int liftStartSlot =
-                owner._liftProgress > 0.001f ? Math.Max(0, state.Count - topRun) : Tube.Capacity;
+                owner._liftProgress > 0.001f ? Math.Max(0, state.Count - topRun) : state.Capacity;
             float liftOffset = owner._liftProgress * 8f;
 
             for (int slot = 0; slot < visibleCount; slot++)

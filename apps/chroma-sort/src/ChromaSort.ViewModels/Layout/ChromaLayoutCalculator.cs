@@ -1,3 +1,5 @@
+using ChromaSort.Core;
+
 namespace ChromaSort.ViewModels;
 
 /// <summary>
@@ -65,12 +67,21 @@ public static class ChromaLayoutCalculator
         LayoutSize headerSize,
         LayoutSize statusSize,
         LayoutSize actionsSize,
-        ChromaLayoutKind? previous = null
+        ChromaLayoutKind? previous = null,
+        int tubeCapacity = Tube.StandardCapacity
     )
     {
         if (
             fold is LayoutRect division
-            && TrySplit(bounds, division, tubeCount, headerSize, statusSize, actionsSize)
+            && TrySplit(
+                bounds,
+                division,
+                tubeCount,
+                tubeCapacity,
+                headerSize,
+                statusSize,
+                actionsSize
+            )
                 is { } split
         )
         {
@@ -86,6 +97,7 @@ public static class ChromaLayoutCalculator
         ChromaPageLayout stacked = ArrangeStacked(
             effectiveBounds,
             tubeCount,
+            tubeCapacity,
             headerSize,
             statusSize,
             actionsSize
@@ -93,6 +105,7 @@ public static class ChromaLayoutCalculator
         ChromaPageLayout? sideBySide = TryArrangeSideBySide(
             effectiveBounds,
             tubeCount,
+            tubeCapacity,
             headerSize,
             statusSize,
             actionsSize
@@ -112,7 +125,8 @@ public static class ChromaLayoutCalculator
     public static ChromaBoardGridSpec ComputeTubeGrid(
         double boardWidth,
         double boardHeight,
-        int tubeCount
+        int tubeCount,
+        int tubeCapacity = Tube.StandardCapacity
     )
     {
         if (tubeCount <= 0 || boardWidth <= 0 || boardHeight <= 0)
@@ -122,6 +136,12 @@ public static class ChromaLayoutCalculator
 
         int minCols = Math.Min(tubeCount, 3);
         int maxCols = Math.Min(tubeCount, 7);
+
+        // Taller tubes prefer proportionally taller cells so bars keep their shape, but may stay
+        // wide where height is scarce (landscape phones).
+        double capacityScale = (double)tubeCapacity / Tube.StandardCapacity;
+        double idealAspect = IdealTubeAspect * capacityScale;
+        double maxAspect = MaxTubeAspect * capacityScale;
 
         ChromaBoardGridSpec best = default;
         double bestScore = -1;
@@ -140,17 +160,17 @@ public static class ChromaLayoutCalculator
             }
 
             // Constrain tube aspect ratio so bars stay clearly rectangular and readable.
-            double widthFromIdeal = maxH / IdealTubeAspect;
+            double widthFromIdeal = maxH / idealAspect;
             double tubeWidth = Math.Min(
                 Math.Min(maxW, MaxTubeWidth),
                 Math.Max(widthFromIdeal, Math.Min(maxW, maxH / MinTubeAspect))
             );
-            double tubeHeight = Math.Min(maxH, tubeWidth * MaxTubeAspect);
+            double tubeHeight = Math.Min(maxH, tubeWidth * maxAspect);
             tubeWidth = Math.Min(tubeWidth, tubeHeight / MinTubeAspect);
 
             int emptyCells = (cols * rows) - tubeCount;
             double balancePenalty = 1.0 - (emptyCells * 0.025);
-            double aspectDelta = Math.Abs((tubeHeight / tubeWidth) - IdealTubeAspect);
+            double aspectDelta = Math.Abs((tubeHeight / tubeWidth) - idealAspect);
             double aspectBonus = 1.0 / (1.0 + (aspectDelta * 0.25));
             double score = (tubeWidth * tubeHeight) * balancePenalty * aspectBonus;
 
@@ -167,6 +187,7 @@ public static class ChromaLayoutCalculator
     private static ChromaPageLayout ArrangeStacked(
         LayoutRect bounds,
         int tubeCount,
+        int tubeCapacity,
         LayoutSize headerSize,
         LayoutSize statusSize,
         LayoutSize actionsSize
@@ -187,7 +208,12 @@ public static class ChromaLayoutCalculator
 
         double boardTop = headerRect.Bottom + statusSpace + GroupGap;
         double boardMaxH = Math.Max(0, bounds.Bottom - actionsH - GroupGap - boardTop);
-        ChromaBoardGridSpec grid = ComputeTubeGrid(contentWidth, boardMaxH, tubeCount);
+        ChromaBoardGridSpec grid = ComputeTubeGrid(
+            contentWidth,
+            boardMaxH,
+            tubeCount,
+            tubeCapacity
+        );
 
         // Give BoardArea the full available vertical space between header and dock so
         // top-row parabolic bar-flight arcs and confetti never clip at the top edge.
@@ -207,6 +233,7 @@ public static class ChromaLayoutCalculator
     private static ChromaPageLayout? TryArrangeSideBySide(
         LayoutRect bounds,
         int tubeCount,
+        int tubeCapacity,
         LayoutSize headerSize,
         LayoutSize statusSize,
         LayoutSize actionsSize
@@ -239,7 +266,12 @@ public static class ChromaLayoutCalculator
             return null;
         }
 
-        ChromaBoardGridSpec grid = ComputeTubeGrid(boardAvailW, bounds.Height, tubeCount);
+        ChromaBoardGridSpec grid = ComputeTubeGrid(
+            boardAvailW,
+            bounds.Height,
+            tubeCount,
+            tubeCapacity
+        );
         if (grid.TubeWidth < MinTubeWidth)
         {
             return null;
@@ -277,6 +309,7 @@ public static class ChromaLayoutCalculator
         LayoutRect bounds,
         LayoutRect fold,
         int tubeCount,
+        int tubeCapacity,
         LayoutSize headerSize,
         LayoutSize statusSize,
         LayoutSize actionsSize
@@ -327,7 +360,12 @@ public static class ChromaLayoutCalculator
             return null;
         }
 
-        ChromaBoardGridSpec grid = ComputeTubeGrid(boardPane.Width, boardPane.Height, tubeCount);
+        ChromaBoardGridSpec grid = ComputeTubeGrid(
+            boardPane.Width,
+            boardPane.Height,
+            tubeCount,
+            tubeCapacity
+        );
         if (grid.TubeWidth <= 0 || grid.TubeHeight <= 0)
         {
             return null;

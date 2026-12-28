@@ -47,10 +47,11 @@ internal sealed class TestLocalizationService : ILocalizationService
     public string FormatLevelClearedSummary(long seed, int moves) =>
         $"Level {seed} cleared in {moves} moves";
 
-    public string FormatTubeEmpty(int tubeNumber) => $"Tube {tubeNumber}. Empty.";
+    public string FormatTubeEmpty(int tubeNumber, int capacity) =>
+        $"Tube {tubeNumber}. Empty, holds {capacity}.";
 
     public string FormatTubeComplete(int tubeNumber, string colorLabel) =>
-        $"Tube {tubeNumber}. Complete, four {colorLabel}.";
+        $"Tube {tubeNumber}. Complete, all {colorLabel}.";
 
     public string FormatTubeContents(
         int tubeNumber,

@@ -97,8 +97,8 @@
   <data name="Color10" xml:space="preserve"><value>Indigo</value></data>
   <data name="Color11" xml:space="preserve"><value>Coral</value></data>
 
-  <data name="TubeEmptyFormat" xml:space="preserve"><value>Tube {0}. Empty.</value></data>
-  <data name="TubeCompleteFormat" xml:space="preserve"><value>Tube {0}. Complete, four {1}.</value></data>
+  <data name="TubeEmptyFormat" xml:space="preserve"><value>Tube {0}. Empty, holds {1}.</value></data>
+  <data name="TubeCompleteFormat" xml:space="preserve"><value>Tube {0}. Complete, all {1}.</value></data>
   <data name="TubeContentsFormat" xml:space="preserve"><value>Tube {0}. {1} of {2} bars, top to bottom: {3}.</value></data>
   <data name="HiddenBarSingular" xml:space="preserve"><value>1 hidden</value></data>
   <data name="HiddenBarsCountFormat" xml:space="preserve"><value>{0} hidden</value></data>

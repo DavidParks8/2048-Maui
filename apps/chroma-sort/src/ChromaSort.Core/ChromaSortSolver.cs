@@ -68,7 +68,7 @@ public static class ChromaSortSolver
 
         int tubeCount = tubes.Length;
         TubePack16 initial = default;
-        uint initialHiddenMask = 0;
+        ulong initialHiddenMask = 0;
         for (int i = 0; i < tubeCount; i++)
         {
             Tube tube = tubes[i];
@@ -76,7 +76,7 @@ public static class ChromaSortSolver
             if (!hiddenCounts.IsEmpty && !tube.IsEmpty && !tube.IsComplete)
             {
                 int clamped = Math.Clamp(hiddenCounts[i], 0, tube.Count - 1);
-                initialHiddenMask |= (uint)clamped << (i * 2);
+                initialHiddenMask |= (ulong)clamped << (i * 4);
             }
         }
 
@@ -120,7 +120,7 @@ public static class ChromaSortSolver
 
     private static SolverResult SolveCore(
         in TubePack16 initial,
-        uint initialHiddenMask,
+        ulong initialHiddenMask,
         int tubeCount,
         int maxExpandedStates,
         HashSet<CanonicalStateKey> visited,
@@ -157,7 +157,7 @@ public static class ChromaSortSolver
                 int sourceHidden = GetHidden(current.HiddenMask, from);
                 int exposedRun = Math.Min(source.TopRunLength, source.Count - sourceHidden);
                 bool sourceIsVisibleMonochrome = sourceHidden == 0 && exposedRun == source.Count;
-                bool triedEmptyDestination = false;
+                ulong? triedEmptyDestination = null;
 
                 for (int to = 0; to < tubeCount; to++)
                 {
@@ -174,12 +174,16 @@ public static class ChromaSortSolver
 
                     if (dest.IsEmpty)
                     {
-                        if (sourceIsVisibleMonochrome || triedEmptyDestination)
+                        // Relocating a lone color only helps when the empty tube is a different size.
+                        if (
+                            (sourceIsVisibleMonochrome && dest.Capacity == source.Capacity)
+                            || triedEmptyDestination == dest.Packed
+                        )
                         {
                             continue;
                         }
 
-                        triedEmptyDestination = true;
+                        triedEmptyDestination = dest.Packed;
                     }
                     else if (dest.TopColor != color)
                     {
@@ -202,7 +206,7 @@ public static class ChromaSortSolver
                             : sourceHidden;
                     int nextDestHidden = nextDest.IsComplete ? 0 : destHidden;
 
-                    uint nextHiddenMask = current.HiddenMask;
+                    ulong nextHiddenMask = current.HiddenMask;
                     if (nextSourceHidden != sourceHidden)
                     {
                         nextHiddenMask = SetHidden(nextHiddenMask, from, nextSourceHidden);
@@ -269,14 +273,14 @@ public static class ChromaSortSolver
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetHidden(uint hiddenMask, int index) =>
-        (int)((hiddenMask >> (index * 2)) & 0x3u);
+    private static int GetHidden(ulong hiddenMask, int index) =>
+        (int)((hiddenMask >> (index * 4)) & 0xFu);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint SetHidden(uint hiddenMask, int index, int value)
+    private static ulong SetHidden(ulong hiddenMask, int index, int value)
     {
-        int shift = index * 2;
-        return (hiddenMask & ~(0x3u << shift)) | ((uint)(value & 0x3) << shift);
+        int shift = index * 4;
+        return (hiddenMask & ~(0xFUL << shift)) | ((ulong)value << shift);
     }
 
     public static bool IsWon(ReadOnlySpan<Tube> tubes)
@@ -311,24 +315,19 @@ public static class ChromaSortSolver
         int score = 0;
         for (int i = 0; i < tubeCount; i++)
         {
-            uint packed = packedTubes[i];
-            if (packed == 0)
-            {
-                continue;
-            }
-
-            Tube tube = new(packed);
-            if (tube.IsComplete)
+            Tube tube = new(packedTubes[i]);
+            if (tube.IsEmpty || tube.IsComplete)
             {
                 continue;
             }
 
             int count = tube.Count;
-            uint prev = packed & 0xFFu;
+            uint bars = (uint)tube.Packed;
+            uint prev = bars & 0xFu;
             int transitions = 0;
             for (int slot = 1; slot < count; slot++)
             {
-                uint cur = (packed >> (slot * 8)) & 0xFFu;
+                uint cur = (bars >> (slot * 4)) & 0xFu;
                 if (cur != prev)
                 {
                     transitions++;
@@ -345,12 +344,12 @@ public static class ChromaSortSolver
     [InlineArray(MaxSupportedTubes)]
     private struct TubePack16
     {
-        private uint _element0;
+        private ulong _element0;
     }
 
     private readonly record struct SearchNode(
         TubePack16 Tubes,
-        uint HiddenMask,
+        ulong HiddenMask,
         MoveRecord? FirstMove,
         int Depth
     );
@@ -368,23 +367,23 @@ public static class ChromaSortSolver
             _hash = hash;
         }
 
-        public static CanonicalStateKey Create(in TubePack16 tubes, uint hiddenMask, int count)
+        public static CanonicalStateKey Create(in TubePack16 tubes, ulong hiddenMask, int count)
         {
             TubePack16 sorted = tubes;
             if (hiddenMask != 0)
             {
-                // Bits 30..31 are always zero in Tube.Packed (max encoded color is 12), so
-                // coupling each tube's 2-bit hidden count stays allocation-free across sorting.
+                // Tube.Packed never uses its top 4 bits, so coupling each tube's hidden count
+                // there stays allocation-free across sorting.
                 for (int i = 0; i < count; i++)
                 {
-                    sorted[i] |= ((hiddenMask >> (i * 2)) & 0x3u) << 30;
+                    sorted[i] |= ((hiddenMask >> (i * 4)) & 0xFUL) << 60;
                 }
             }
 
-            // Insertion sort over <= 16 inline uints with zero heap allocation.
+            // Insertion sort over <= 16 inline ulongs with zero heap allocation.
             for (int i = 1; i < count; i++)
             {
-                uint key = sorted[i];
+                ulong key = sorted[i];
                 int j = i - 1;
                 while (j >= 0 && sorted[j] > key)
                 {

@@ -7,7 +7,7 @@ public interface ILocalizationService
     string FormatLevelTitle(long seed);
     string FormatMovesCount(int moves);
     string FormatLevelClearedSummary(long seed, int moves);
-    string FormatTubeEmpty(int tubeNumber);
+    string FormatTubeEmpty(int tubeNumber, int capacity);
     string FormatTubeComplete(int tubeNumber, string colorLabel);
     string FormatTubeContents(int tubeNumber, int count, int capacity, string topToBottomSummary);
     string FormatHiddenBarsSummary(int hiddenCount);

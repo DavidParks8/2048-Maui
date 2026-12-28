@@ -56,6 +56,47 @@ public sealed class TubeAndEngineTests
     }
 
     [TestMethod]
+    public void Tube_SizedDifferentlyFromBarsPerColor_CompletesOnlyWhenWholeColorIsGathered()
+    {
+        Tube small = Tube.CreateEmpty(capacity: 3, barsPerColor: 5).Push(1, 3);
+        Assert.IsTrue(small.IsFull);
+        Assert.IsTrue(small.IsMonochrome);
+        Assert.IsFalse(small.IsComplete);
+
+        Tube tall = Tube.CreateEmpty(capacity: 8, barsPerColor: 7).Push(11, 7);
+        Assert.IsTrue(tall.IsComplete);
+        Assert.AreEqual(1, tall.FreeSlots);
+        Assert.IsFalse(tall.Push(11, 1).IsComplete);
+        Assert.AreEqual(8, tall.Pop(7).Capacity);
+        Assert.IsTrue(tall.Pop(7).IsEmpty);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => small.Push(1, 1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Tube.CreateEmpty(9, 5));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Tube.CreateEmpty(5, 0));
+    }
+
+    [TestMethod]
+    public void MixedTubes_LoneColorMovesOutOfSmallTubeToFinishInBigOne()
+    {
+        // The only way to win is to move color 0 out of the small tube into the empty big one.
+        Tube big = Tube.CreateEmpty(capacity: 5, barsPerColor: 5);
+        Tube small = Tube.CreateEmpty(capacity: 3, barsPerColor: 5);
+        LevelDefinition level = new(1, 1, [small.Push(0, 3), small.Push(0, 2), big]);
+        ChromaSortGameEngine engine = new(level);
+
+        Assert.IsFalse(engine.IsWon);
+        Assert.IsTrue(engine.HasAnyProductiveMove());
+        while (!engine.IsWon)
+        {
+            MoveRecord hint = engine.FindHint().FirstMove!.Value;
+            Assert.IsTrue(engine.TryMove(hint.FromTube, hint.ToTube).Succeeded);
+            Assert.IsLessThanOrEqualTo(4, engine.MoveCount);
+        }
+
+        Assert.AreEqual(5, engine.GetTube(2).Count);
+    }
+
+    [TestMethod]
     public void Constructor_NullOrEmptyTubes_Throws()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => new ChromaSortGameEngine(null!));
